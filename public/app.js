@@ -158,7 +158,7 @@ async function perform(fn){
   if(busy)return;busy=true;document.body.classList.add('busy');
   try{await fn()}catch(e){fail(e)}finally{busy=false;document.body.classList.remove('busy')}
 }
-const extraPages=['Modern Pro','Keluarga','Kalender','Utang','Favorit','Aktivitas','Perangkat'];
+const extraPages=['Keluarga','Kalender','Utang','Favorit','Aktivitas','Perangkat'];
 const extra=()=>data.extra||{debts:[],audit:[],trash:[],splits:[],favorites:[],version:0};
 const plusRequest=(action,more={})=>({action,req:rand(),sv:data.s.v,version:extra().version,...more});
 const splitNames=['Uang belanja','Tabungan','Perawatan','Dana darurat','Pribadi'];
@@ -173,8 +173,7 @@ function splitForm(id){
  const a=L.lines.findIndex(r=>r.t.id===s.start.id),b=L.lines.findIndex(r=>r.t.id===id);
  const net=estimateNet(L.lines.slice(a,b+1),jarakSesi(s),driverConfig()).net;
  const base=plusRequest('split',{id});
- const auto=proData().auto;
- const frac0=auto.enabled?[100-auto.tabungan-auto.perawatan-auto.darurat,auto.tabungan,auto.perawatan,auto.darurat,0]:[40,20,10,10,20];
+ const frac0=[40,20,10,10,20];
  openForm('Bagi pendapatan',number('total','Bersih yang dibagi (Rp)',Math.min(Math.max(0,net),s.net),1)+splitNames.map((name,i)=>number('f'+i,name+' (%)',frac0[i])).join('')+'<div id="pieces" class="info"></div>'+wallet('w','Asal uang belanja',1)+wallet('to','Dompet penerima',0,false)+muted('Uang belanja dicatat langsung di kedua buku. Empat bagian lain menjadi penanda di ringkasan sesi, tanpa memotong saldo. Sisa pembulatan masuk Pribadi.')+'<label class="row"><input type="checkbox" name="confirmed">Uang belanja sudah diberikan dan belum dicatat</label>',async q=>{
  const frac=splitNames.map((_,i)=>q['f'+i]);ok_(sum_(frac)===100&&q.total<=s.net,'Total harus 100% dan tidak melebihi bersih tercatat.');
  if(confirm('Simpan pembagian ini sekali untuk sesi terpilih?'))await save({...base,...q,frac})
@@ -183,123 +182,8 @@ function splitForm(id){
  $('editor').oninput=update;update()
 }
 function line43(a,b){return '<div class="between info"><span>'+E(a)+'</span><b>'+E(b)+'</b></div>'}
-// ---- Modern Pro 4.4 ----
-// Perhitungan tampilan tidak boleh mengunci login hanya karena ada
-// angka lama yang tidak bersih; bulatkan dan abaikan yang tidak valid.
+// Penjumlahan tampilan yang tahan angka lama tidak bersih.
 const safeSum=a=>(Array.isArray(a)?a:[]).reduce((s,n)=>s+(Number.isFinite(n)?Math.round(n):0),0);
-const safeLeft=d=>Math.max(0,(Number.isFinite(d.amount)?Math.round(d.amount):0)-safeSum((d.payments||[]).map(x=>x.amount)));
-function proData(){
-  const p=extra().pro||{};
-  return {assets:Array.isArray(p.assets)?p.assets:[],auto:p.auto||{enabled:false,tabungan:20,perawatan:10,darurat:10}}
-}
-function netWorth(){
-  const assets=safeSum(proData().assets.map(x=>x.value));
-  const utang=safeSum(extra().debts.filter(d=>d.kind==='Utang').map(safeLeft));
-  const piutang=safeSum(extra().debts.filter(d=>d.kind==='Piutang').map(safeLeft));
-  const allocated=safeSum(data.allocated||[]);
-  return {saldo:L.total,assets,utang,piutang,allocated,net:L.total+assets+piutang-utang}
-}
-function lastDays(n){
-  const from=new Date(Date.now()-(n-1)*864e5).toISOString().slice(0,10);
-  return L.lines.filter(r=>r.t.at.slice(0,10)>=from)
-}
-function healthScore(){
-  const safeStats=lines=>({inc:safeSum(lines.map(r=>r.inc)),out:safeSum(lines.map(r=>r.out))});
-  const d90=safeStats(lastDays(90)),d30=safeStats(lastDays(30));
-  const monthlyOut=d90.out/3,monthlyIn=d90.inc/3;
-  const nw=netWorth();
-  const emergency=monthlyOut?nw.allocated/monthlyOut:0;
-  const savingRate=monthlyIn?Math.max(0,(monthlyIn-monthlyOut)/monthlyIn):0;
-  const debtRatio=monthlyIn?nw.utang/monthlyIn:0;
-  const bills=billList(),paidRatio=bills.length?bills.filter(x=>x.paid).length/bills.length:1;
-  const activeDays=new Set(lastDays(30).map(r=>r.t.at.slice(0,10))).size;
-  const parts=[
-    ['Dana darurat',Math.min(25,emergency/3*25),emergency?emergency.toFixed(1)+' bulan pengeluaran':'belum ada alokasi'],
-    ['Rasio tabungan',Math.min(25,savingRate/0.2*25),Math.round(savingRate*100)+'% dari pemasukan'],
-    ['Beban utang',Math.max(0,25-Math.min(25,debtRatio*25)),nw.utang?rp(nw.utang)+' sisa utang':'tidak ada utang'],
-    ['Tagihan bulan ini',paidRatio*15,bills.length?bills.filter(x=>x.paid).length+' dari '+bills.length+' lunas':'tidak ada tagihan'],
-    ['Konsistensi catat',Math.min(10,activeDays/20*10),activeDays+' hari tercatat / 30 hari']
-  ];
-  const score=Math.round(safeSum(parts.map(x=>x[1])));
-  const weakest=parts.slice().sort((a,b)=>a[1]/ (a[0]==='Tagihan bulan ini'?15:a[0]==='Konsistensi catat'?10:25)-b[1]/(b[0]==='Tagihan bulan ini'?15:b[0]==='Konsistensi catat'?10:25))[0];
-  return {score,parts,weakest,monthlyIn,monthlyOut}
-}
-function forecast(){
-  const lines=lastDays(30),d={inc:safeSum(lines.map(r=>r.inc)),out:safeSum(lines.map(r=>r.out))},daily=(d.inc-d.out)/30;
-  const bills=billList().filter(x=>!x.paid),sisaTagihan=safeSum(bills.map(x=>x.sisa));
-  return [30,60,90].map(n=>({n,base:L.total+daily*n-sisaTagihan,hemat:L.total+(daily+d.out/30*0.1)*n-sisaTagihan}))
-}
-function parseNatural(text){
-  const t=' '+String(text||'').toLowerCase().replace(/\s+/g,' ')+' ';
-  let amount=0;
-  const m=t.match(/(\d+(?:[.,]\d+)?)\s*(juta|jt|ribu|rb|k)\b/)||t.match(/rp\s*([\d.]+)/)||t.match(/\b(\d{4,})\b/);
-  if(m){
-    const raw=m[1].replace(/\./g,'').replace(',','.');
-    const mult=/juta|jt/.test(m[2]||'')?1e6:/ribu|rb|k/.test(m[2]||'')?1e3:1;
-    amount=Math.round(parseFloat(raw)*mult)
-  }
-  const masuk=/\b(gaji|terima|masuk|dapat|bonus|transfer masuk|uang belanja)\b/.test(t);
-  const type=masuk?'Masuk':'Keluar';
-  let w=N?0:0;
-  if(/tunai driver|driver/.test(t)&&N)w=1;
-  else if(/mandiri/.test(t))w=2;
-  else if(/jateng/.test(t))w=3;
-  else if(/shopeepay|shopee pay/.test(t))w=4;
-  else if(/seabank|sea bank/.test(t))w=5;
-  else if(/tunai/.test(t))w=0;
-  const cats=[[/bensin|bbm|pertalite|pertamax/,'Bensin'],[/sayur|belanja|dapur|sembako|pasar/,'Belanja dapur'],
-    [/makan|jajan|kopi|warung/,'Makan'],[/listrik|air|internet|wifi|pulsa|tagihan/,'Tagihan'],
-    [/servis|oli|bengkel|ban|rem|aki/,'Perawatan'],[/anak|sekolah|susu|popok/,'Anak'],
-    [/obat|dokter|kesehatan|apotek/,'Kesehatan'],[/gaji|upah/,'Gaji'],[/bonus|hadiah/,'Hadiah']];
-  let cat=type==='Masuk'?'Lainnya':'Lainnya';
-  for(const [re,name] of cats)if(re.test(t)){cat=name;break}
-  if(!N&&cat==='Bensin')cat='Transport';
-  if(!N&&type==='Masuk'&&/uang belanja/.test(t))cat='Uang belanja';
-  const note=String(text||'').trim().slice(0,120);
-  return {type,amount,w,cat,note,driver:N&&type==='Keluar'&&/bensin|bbm|servis|oli|bengkel/.test(t)}
-}
-function assistantForm(){
-  openForm('Asisten catat','<p class="info">Tulis atau ucapkan, contoh: “bensin 50 ribu tunai driver” atau “belanja sayur 75 ribu dari Mandiri”. Hasilnya dibuka sebagai formulir untuk kamu periksa sebelum disimpan.</p>'+
-    field('text','Kalimat catatan','','text','required maxlength="160" placeholder="bensin 50 ribu tunai driver"')+
-    btn('voice44','🎙 Catat dengan suara','soft wide'),q=>{
-    const r=parseNatural(q.text);
-    ok_(r.amount>0,'Nominal tidak terbaca. Sebutkan nominalnya, contoh 50 ribu.');
-    transaction(r.type,{amount:r.amount,w:r.w,cat:r.cat,note:r.note,driver:r.driver})
-  },'Buat pratinjau')
-}
-function assetForm(id){
-  const assets=proData().assets,old=assets.find(x=>x.id===id);
-  openForm(old?'Edit aset':'Tambah aset',field('name','Nama aset',old?.name||'','text','required maxlength="64" placeholder="Emas, motor, investasi"')+
-    number('value','Nilai sekarang (Rp)',old?.value??'',0),async q=>{
-    const next=old?assets.map(x=>x.id===id?{...x,...q}:x):[...assets,{id:'aset'+Date.now(),...q}];
-    await save(plusRequest('pro',{assets:next}))
-  })
-}
-function autoForm(){
-  const a=proData().auto;
-  openForm('Otomasi alokasi sesi','<p class="info">Persentase ini menjadi isian awal saat membagi pendapatan sesi. Sisanya masuk Uang belanja, dan tetap bisa diubah sebelum disimpan.</p>'+
-    '<label class="row"><input type="checkbox" name="enabled" '+(a.enabled?'checked':'')+'> Aktifkan otomasi</label>'+
-    number('tabungan','Tabungan (%)',a.tabungan,0)+number('perawatan','Perawatan (%)',a.perawatan,0)+number('darurat','Dana darurat (%)',a.darurat,0),
-    async q=>{
-      ok_(q.tabungan+q.perawatan+q.darurat<=100,'Total persentase melebihi 100%.');
-      await save(plusRequest('pro',{auto:q}))
-    })
-}
-function proPage(){
-  const nw=netWorth(),h=healthScore(),f=forecast(),a=proData().auto;
-  const label=h.score>=80?'Sangat sehat':h.score>=65?'Sehat':h.score>=50?'Cukup':'Perlu perhatian';
-  return section('Asisten catat')+card(muted('Tulis atau ucapkan transaksi, DompetKu membuat pratinjaunya.')+btn('assistant44','🎙 Asisten catat bahasa alami','primary wide'))+
-    section('Skor kesehatan keuangan')+card('<h1>'+h.score+'<small> / 100 · '+label+'</small></h1>'+bar(h.score,100,h.score>=65?2:h.score>=50?0:1)+
-      h.parts.map(x=>line43(x[0]+' · '+x[2],Math.round(x[1])+' poin')).join('')+muted('Fokus berikutnya: '+h.weakest[0].toLowerCase()+' ('+h.weakest[2]+').'))+
-    section('Kekayaan bersih')+metrics([['Kekayaan bersih',rp(nw.net)],['Saldo 6 dompet',rp(nw.saldo)],['Aset manual',rp(nw.assets)],['Piutang',rp(nw.piutang)],['Sisa utang','-'+rp(nw.utang)],['Alokasi tabungan',rp(nw.allocated)]])+
-    card(muted('Alokasi tabungan sudah termasuk di saldo dompet, jadi tidak dihitung dua kali.'))+
-    section('Aset manual','assetNew','Tambah')+'<div class="stack">'+(proData().assets.map(x=>card('<div class="between"><b>'+E(x.name)+'</b><b>'+rp(x.value)+'</b></div><div class="group">'+btn('assetEdit:'+x.id,'Edit','link')+btn('assetDel:'+x.id,'Hapus','link danger')+'</div>')).join('')||blank('Belum ada aset manual. Tambahkan emas, kendaraan, atau investasi.'))+'</div>'+
-    section('Forecast arus kas')+card(muted('Perkiraan dari pola 30 hari terakhir dikurangi sisa tagihan bulan ini. Bukan janji, hanya proyeksi.')+
-      f.map(x=>line43(x.n+' hari lagi',rp(Math.round(x.base)))).join('')+
-      muted('Bila pengeluaran turun 10%: '+f.map(x=>x.n+' hari '+rp(Math.round(x.hemat))).join(' · ')))+
-    (N?section('Otomasi alokasi sesi')+card(line43('Status',a.enabled?'Aktif':'Nonaktif')+line43('Tabungan / Perawatan / Darurat',a.tabungan+'% / '+a.perawatan+'% / '+a.darurat+'%')+
-      muted('Sisanya menjadi Uang belanja saat membagi pendapatan sesi.')+btn('auto44','Atur otomasi','soft wide')):'')
-}
 function family(){
  const f=data.family;
  if(!f)return blank('Muat ulang untuk mengambil ringkasan keluarga.');
@@ -520,19 +404,6 @@ async function more43(k,x){
  case 'newDebt':debtForm();break;
  case 'repay':debtForm(x);break;
  case 'split':if(N)splitForm(x);break;
- case 'assistant44':assistantForm();break;
- case 'voice44':{
-   const Rec=window.SpeechRecognition||window.webkitSpeechRecognition;
-   ok_(Rec,'Catat suara tidak didukung peramban ini. Ketik kalimatnya saja.');
-   const rec=new Rec();rec.lang='id-ID';rec.interimResults=false;
-   notify('Silakan bicara…');
-   rec.onresult=e=>{const text=e.results[0][0].transcript;$('editor').elements.text.value=text;notify('Terdengar: '+text)};
-   rec.onerror=()=>notify('Suara tidak terbaca. Coba lagi atau ketik.');
-   rec.start();break}
- case 'assetNew':assetForm();break;
- case 'assetEdit':assetForm(x);break;
- case 'assetDel':if(confirm('Hapus aset ini dari kekayaan bersih?'))await save(plusRequest('pro',{assets:proData().assets.filter(z=>z.id!==x)}));break;
- case 'auto44':if(N)autoForm();break;
  case 'markFav':await save(plusRequest('favorite',{id:x}));break;
  case 'reuse':{const t=data.rows.find(y=>y.id===x);if(t)transaction(t.type,{...t,id:null,at:stamp_()});break}
  case 'restore':if(confirm('Pulihkan transaksi ini ke saldo dan jurnal?'))await save(plusRequest('restore',{id:x}));break;
@@ -543,7 +414,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 4.4.1':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.4.2':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -597,13 +468,13 @@ function nav(a,side=false){
 function render(){
   if(![...tabs(),...features,...extraPages,'Pengaturan',...(N?['Backup','Rekonsiliasi']:[])].includes(page))page='Beranda';
   document.body.className='inside'+(dark?' dark':'');
-  const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,5)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.1</strong></div>'+
+  const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,4)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.2</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
     '<nav>'+tabs().map(x=>nav(x)).join('')+'</nav>'+btn('add',icon('plus'),'fab','Catat transaksi');
-  const pages={'Modern Pro':proPage,Keluarga:family,Kalender:calendar,Utang:debts,Favorit:favoritePage,Aktivitas:activity,Perangkat:devicePage,Beranda:home,Driver:driver,Rencana:()=>featureCards()+alerts(),Riwayat:historyPage,Laporan:report,Anggaran:budget,Tabungan:savings,Kendaraan:()=>vehicle()+garage(),Tagihan:bills,Backup:backup,Rekonsiliasi:reconcile,Pengaturan:settings};
+  const pages={Keluarga:family,Kalender:calendar,Utang:debts,Favorit:favoritePage,Aktivitas:activity,Perangkat:devicePage,Beranda:home,Driver:driver,Rencana:()=>featureCards()+alerts(),Riwayat:historyPage,Laporan:report,Anggaran:budget,Tabungan:savings,Kendaraan:()=>vehicle()+garage(),Tagihan:bills,Backup:backup,Rekonsiliasi:reconcile,Pengaturan:settings};
   $('content').innerHTML=(pending(data.p).length?btn('queue43','Antrean offline · '+pending(data.p).length,'soft wide'):'')+pages[page]()
 }
 function byDay(){return L.lines.filter(x=>x.t.at.startsWith(today()))}
@@ -630,7 +501,7 @@ function home(){
   const hero='<div class="hero"><div class="between"><div><b>' +salamWib()+', '+E(data.name)+'</b><small>Total saldo · 6 dompet</small></div>'+btn('reload',icon('Riwayat'),'round','Muat ulang')+'</div><h1>'+rp(L.total)+'</h1><div class="two"><div><small>↙ Masuk hari ini</small><b>'+rp(d.inc)+'</b></div><div><small>↗ Keluar hari ini</small><b>'+rp(d.out)+'</b></div></div></div>';
   const quick='<div class="'+(N?'quick':'two section')+'">'+actions().slice(0,4).map((k,i)=>btn('new:'+k,badge(k,[2,1,0,3][i])+(N?k:i?'Catat Pengeluaran':'Catat Pemasukan'))).join('')+'</div>';
   const extra=N?'<div class="two section">'+btn('page:Laporan',muted('Insight · arus hari ini')+'<strong>'+rp(d.inc-d.out)+'</strong>'+muted(d.inc>=d.out?'Pemasukan menutup pengeluaran':'Pengeluaran lebih tinggi'),'tile')+btn('page:Driver',muted('Driver hari ini')+'<strong>'+rp(d.net)+'</strong>'+muted(d.count+' order · bersih'),'tile')+'</div>'+btn('new:Kirim',icon('Transfer')+'Transfer ke Istri','wide soft'):'';
-  return hero+quick+btn('assistant44','🎙 Asisten catat · tulis atau ucapkan transaksi','wide soft section')+'<div class="two section">'+btn('page:Modern Pro','Modern Pro · skor '+healthScore().score,'soft')+btn('page:Keluarga','Arus kas keluarga','soft')+'</div>'+section('Fitur utama')+featureCards()+alerts()+extra+insight43()+section('Dompet saya','page:Pengaturan','Atur')+
+  return hero+quick+'<div class="two section">'+btn('page:Keluarga','Arus kas keluarga','soft')+btn('page:Kalender','Kalender','soft')+'</div>'+section('Fitur utama')+featureCards()+alerts()+extra+insight43()+section('Dompet saya','page:Pengaturan','Atur')+
     '<div class="wallets">'+W.map((w,i)=>'<div class="tile"><div class="row">'+badge('Dompet',i)+'<b>'+w+'</b></div><strong>'+rp(L.bal[i])+'</strong></div>').join('')+'</div>'+
     section('Transaksi terbaru','page:Riwayat')+'<div class="stack">'+(L.lines.slice(-5).reverse().map(x=>row(x.t)).join('')||blank('Belum ada transaksi. Tekan + untuk mencatat.'))+'</div>'
 }
@@ -703,7 +574,7 @@ function billRows(){
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left)+(x.paidAmount?' · sudah dibayar '+rp(x.paidAmount)+' dari '+rp(x.amount):''))+'</div><b>'+rp(paid?x.amount:x.sisa)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day+(paid||!x.paidAmount?'':' · sisa tagihan'))+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
 function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
-document.title='DompetKu 4.4.1';
+document.title='DompetKu 4.4.2';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
