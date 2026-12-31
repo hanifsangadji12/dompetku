@@ -39,7 +39,7 @@ function effect_(t){
       if(t.w===1||t.w===4||t.to===1||t.to===4)net=-out;break;
     case 'Order':{
       ok_(['COD','Non-COD'].includes(t.mode),'Jenis order tidak sah.');
-      num_(a,1);num_(t.count,1,9999);
+      if(t.mode==='COD')num_(a,1);num_(t.count,1,9999);
       const cash=t.mode==='COD'?a:0;
       inc=net=num_(t.fee)+num_(t.cash)+num_(t.online);
       delta[1]=cash+t.cash;delta[4]=t.fee+t.online-cash;break
@@ -218,7 +218,7 @@ function stats(lines){
   const get=k=>sum_(lines.map(r=>r[k]));return {inc:get('inc'),out:get('out'),net:get('net'),count:sum_(lines.map(r=>r.t.count||0))}
 }
 function row(t){
-  const e=effect_(t),k=t.type,amt=e.inc||e.out&&k!=='Transfer'&&-e.out||t.amount||0;
+  const e=effect_(t),k=t.type,amt=e.inc||e.out&&k!=='Transfer'&&-e.out||(t.mode==='Non-COD'?0:t.amount)||0;
   const title=k==='Transfer'?W[t.w]+' → '+W[t.to]:t.cat;
   return btn('detail:'+t.id,badge(k,k==='Masuk'?2:k==='Keluar'?1:0)+'<span class="fill"><b>'+E(title)+'</b>'+muted((W[t.w]||k)+' · '+t.at.slice(11))+'</span><b class="'+(e.inc?'pos':k==='Keluar'?'neg':'')+'">'+(amt?rp(amt):icon('next'))+'</b>','line')
 }
@@ -228,7 +228,7 @@ function salamWib(){
 }
 function nominalCepat(type){
   const counts=new Map();
-  for(const {t} of L.lines)if(t.type===type&&t.amount>0)counts.set(t.amount,1+(counts.get(t.amount)||0));
+  for(const {t} of L.lines)if(t.type===type&&t.mode!=='Non-COD'&&t.amount>0)counts.set(t.amount,1+(counts.get(t.amount)||0));
   const biasa=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a)||b-a).slice(0,4);
   return [...new Set([...biasa,5000,10000,20000,35000,50000,100000])].slice(0,6)
 }
@@ -336,7 +336,7 @@ function results(){
   const word=key_(search).replace(/\./g,'');let prev='',out='';
   for(const {t,inc,out:expense} of [...L.lines].reverse()){
     if((chip==='Masuk'&&!inc&&t.type!=='Masuk')||(chip==='Keluar'&&!expense))continue;
-    if(!key_([t.type,t.cat,t.note,W[t.w],W[t.to],t.at,t.amount,inc,expense,t.fee,t.admin].join(' ')).replace(/\./g,'').includes(word))continue;
+    if(!key_([t.type,t.cat,t.note,W[t.w],W[t.to],t.at,t.mode==='Non-COD'?'':t.amount,inc,expense,t.fee,t.admin].join(' ')).replace(/\./g,'').includes(word))continue;
     const d=t.at.slice(0,10);
     if(d!==prev){out+=(prev?'</div>':'')+section(d===today()?'Hari ini':d===ago(1)?'Kemarin':dateText(d,true))+'<div class="stack">';prev=d}
     out+=row(t)
@@ -377,7 +377,7 @@ function csvCell(v){
 }
 function csv(){
   const rows=[['Tanggal WIB','Jenis','Kategori','Dompet','Tujuan','Nominal','Admin','Fee','Tips tunai','Tips online','Jumlah order','Masuk','Keluar','Catatan'],
-    ...filtered().map(({t,inc,out})=>[t.at,t.type,t.cat,W[t.w],W[t.to],t.amount,t.admin,t.fee,t.cash,t.online,t.count,inc,out,t.note])];
+    ...filtered().map(({t,inc,out})=>[t.at,t.type,t.cat,W[t.w],W[t.to],t.mode==='Non-COD'?'':t.amount,t.admin,t.fee,t.cash,t.online,t.count,inc,out,t.note])];
   const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download='DompetKu-'+data.p+'-'+today()+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
@@ -398,7 +398,7 @@ function openForm(title,html,fn,submit='Simpan'){
 }
 function values(form){
   const q={};for(const e of form.elements){
-    if(!e.name)continue;
+    if(!e.name||e.disabled)continue;
     q[e.name]=e.type==='checkbox'?e.checked:e.type==='number'||e.dataset.num?(e.value===''?null:Number(e.value)):e.value
   }
   return q
@@ -442,7 +442,18 @@ function transaction(type,t={},special={}){
     '<label>'+(type==='Koreksi'?'Alasan wajib':'Catatan')+'<textarea name="note" rows="2" maxlength="440" '+(type==='Koreksi'?'required':'')+'>'+E(t.note)+'</textarea></label>';
   if(t.bill)html+=muted('Jangan hapus penanda #tagihan.');
   const title=cross?'Transfer ke Istri':special.action==='pay'?'Bayar tagihan':special.action==='care'?'Catat perawatan':type+(session?' narik':'');
-  openForm((t.id?'Edit · ':'')+title,html,submitter(base));preview()
+  openForm((t.id?'Edit · ':'')+title,html,submitter(base));preview();
+  if(type==='Order'){
+    const {mode,amount}=$('editor').elements;
+    const label=amount.closest('label'),chips=label.nextElementSibling;
+    const sync=()=>{
+      const cod=mode.value==='COD';
+      amount.disabled=!cod;amount.required=cod;
+      label.style.display=cod?'':'none';chips.style.display=cod?'':'none';
+      if(!cod)amount.value='';
+    };
+    mode.addEventListener('change',sync);sync()
+  }
 }
 function preview(){
   if(!$('preview'))return;
@@ -451,7 +462,7 @@ function preview(){
 }
 function detail(id){
   const {t,inc,out,after,delta}=L.lines.find(r=>r.t.id===id);
-  let fields=[['Jenis',t.type],['Waktu',t.at.replace('T',' ')+' WIB'],['Dompet',W[t.w]],['Tujuan',W[t.to]],['Nominal',t.amount],['Admin',t.admin],['Fee',t.fee],['Tips tunai',t.cash],['Tips online',t.online],['Jumlah order',t.count?.toString()],['Odometer',t.km==null?null:t.km+' km'],['Tunai fisik',t.physical],['Selisih',t.physical==null?null:t.physical-after[1]],['Masuk',inc||null],['Keluar',out||null],['Catatan',t.note]];
+  let fields=[['Jenis',t.type],['Waktu',t.at.replace('T',' ')+' WIB'],['Dompet',W[t.w]],['Tujuan',W[t.to]],['Nominal',t.mode==='Non-COD'?null:t.amount],['Admin',t.admin],['Fee',t.fee],['Tips tunai',t.cash],['Tips online',t.online],['Jumlah order',t.count?.toString()],['Odometer',t.km==null?null:t.km+' km'],['Tunai fisik',t.physical],['Selisih',t.physical==null?null:t.physical-after[1]],['Masuk',inc||null],['Keluar',out||null],['Catatan',t.note]];
   delta.forEach((n,i)=>{if(n)fields.push(['Perubahan '+W[i],n],['Saldo sesudah · '+W[i],after[i]])});
   const html=fields.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<div class="between info">'+muted(k)+'<b>'+E(typeof v==='number'?rp(v):v)+'</b></div>').join('')+
     (t.pair?(N?btn('cancel:'+id,'Batalkan transfer','wide danger'):muted('Transfer dari buku Nurul hanya dapat dilihat.')):'<div class="two">'+btn('edit:'+id,'Edit','soft')+btn('delete:'+id,['Mulai','Selesai'].includes(t.type)?'Batalkan sesi / catatan':'Hapus','danger')+'</div>');
