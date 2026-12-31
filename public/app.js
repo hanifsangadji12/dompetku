@@ -160,7 +160,7 @@ async function perform(fn){
 }
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 3.5':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.0':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   const demo=DEMO?'<div class="alert">Demo lokal · PIN awal Nurul 1234 dan Istri 5678.<br>Data contoh kembali semula saat halaman dimuat ulang.</div>':'';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
@@ -195,7 +195,12 @@ function accept(r){
 async function refresh(){const seq=++epoch;const r=await rpc('api',token,{action:'read'});if(seq===epoch)accept(r)}
 async function save(q){
   epoch++;const r=await rpc('api',token,q);
-  closeModal();accept(r);if(!r.message)notify('Perubahan tersimpan.')
+  closeModal();accept(r);
+  if(N&&q.type==='Selesai'&&!q.id&&q.action==='save'){
+    const session=L.sessions.find(s=>s.start.id===q.start);
+    if(session?.end){openForm('Ringkasan sesi',shiftSummary(session));return}
+  }
+  if(!r.message)notify('Perubahan tersimpan.')
 }
 function nav(a,side=false){
   const label=a==='Kirim'?'Transfer ke Istri':a;
@@ -205,7 +210,7 @@ function render(){
   if(![...tabs(),...features,'Pengaturan',...(N?['Backup','Rekonsiliasi']:[])].includes(page))page='Beranda';
   document.body.className='inside'+(dark?' dark':'');
   const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Kelola',N?['Rekonsiliasi','Backup','Pengaturan']:['Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 3.5</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.0</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -309,16 +314,95 @@ function billRows(){
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left))+'</div><b>'+rp(x.amount)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day)+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
 function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
-const kmPerLiter=45;
+document.title='DompetKu 4.0';
+const driverKey='nurul.driver.v4';
+function driverConfig(){
+  let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
+  const valid=(x,n)=>Number.isSafeInteger(x)&&x>0&&x<=n;
+  return {goal:valid(q.goal,1e12)?q.goal:150000,rate:valid(q.rate,1000)?q.rate:45,price:valid(q.price,1e7)?q.price:0}
+}
+function driverSettings(){
+  const v=driverConfig();
+  openForm('Target dan BBM',number('goal','Target bersih harian (Rp)',v.goal,1)+number('rate','Jarak per liter (km)',v.rate,1)+number('price','Harga BBM per liter (Rp)',v.price||'',1,true)+muted('Tersimpan di perangkat ini. Kosongkan harga untuk memakai biaya tercatat saja. Perubahan menghitung ulang estimasi tanpa mengubah jurnal.'),q=>{
+    ok_(q.goal>=1&&q.goal<=1e12&&q.rate>=1&&q.rate<=1000&&(q.price==null||q.price>=1&&q.price<=1e7),'Periksa target, jarak, dan harga per liter.');
+    const raw=JSON.stringify(q);pref(driverKey,raw);ok_(pref(driverKey)===raw,'Penyimpanan perangkat tidak tersedia.');
+    closeModal();render();notify('Pengaturan driver tersimpan.')
+  })
+}
+function sinceWib(at){return Date.parse(at+':00+07:00')}
+function clockText(ms){
+  const n=Math.max(0,Math.floor(ms/1000));
+  return [Math.floor(n/3600),Math.floor(n/60)%60,n%60].map(x=>String(x).padStart(2,'0')).join(':')
+}
+function tickDriver(){
+  if(!data||!N||page!=='Driver')return;
+  const timer=$('rideClock');
+  if(timer&&L.active)timer.textContent=clockText(Date.now()-sinceWib(L.active.start.at));
+  if($('rideDay')&&!modal.open&&($('rideDay').dataset.day!==today()||L.active&&$('rideDay').dataset.minute!==stamp_()))render()
+}
+setInterval(tickDriver,1000);
+function estimateNet(lines,km,cfg){
+  let gross=0,fuel=0,other=0,count=0;
+  for(const r of lines){
+    if(r.t.type==='Order'){gross+=r.inc;count+=r.t.count}
+    if(r.net<0){
+      if(r.t.type==='Keluar'&&r.t.driver&&/^(bbm|bensin|pertalite|pertamax|bahan bakar)(\s|$)/i.test(r.t.cat.trim()))fuel-=r.net;
+      else other-=r.net
+    }
+  }
+  const estimate=km!=null&&cfg.price?Math.round(km*cfg.price/cfg.rate):null;
+  const cost=fuel||estimate||0;
+  return {gross,count,fuel,other,estimate,cost,net:gross-other-cost,cash:gross-other-fuel,estimated:!fuel&&estimate!=null}
+}
+function shiftDay(day){
+  const start=sinceWib(day+'T00:00'),end=start+86400000;
+  let duration=0,km=0,missing=false,complete=0;
+  for(const s of L.sessions){
+    const a=sinceWib(s.start.at),z=s.end?sinceWib(s.end.at):Date.now();
+    if(z<start||a>=end||z===start&&a<start)continue;
+    duration+=Math.max(0,Math.min(end,z)-Math.max(start,a));
+    const dist=jarakSesi(s);
+    if(dist==null||a<start||z>end)missing=true;
+    else{km+=dist;complete++}
+  }
+  return {hours:duration/36e5,km:complete&&!missing?km:null}
+}
+function costView(v,km,h){
+  const unit=(n,d)=>d>0?rp(Math.round(n/d)):'—';
+  const fields=[['Pendapatan kotor',rp(v.gross)],['Biaya lain & admin',rp(v.other)],['Jarak',km==null?'—':km+' km'],['Estimasi BBM',km==null?'—':literBBM(km)],['Biaya BBM tercatat',rp(v.fuel)],['Perkiraan biaya BBM',v.estimate==null?'—':rp(v.estimate)],['Bersih per jam',unit(v.net,h)],['Bersih per km',unit(v.net,km)]];
+  return metrics(fields)+card('<div class="between">'+muted('Bersih tercatat')+'<b>'+rp(v.cash)+'</b></div>'+muted(v.fuel?'Memakai pembelian BBM operasional. Estimasi tidak dipotong lagi.':v.estimated?'Estimasi BBM hanya mengurangi proyeksi bersih. Saldo tetap.':'Belum ada biaya BBM operasional. Estimasi perlu harga dan odometer lengkap dalam hari yang sama.'))
+}
+function goalView(v,h,cfg){
+  const gap=Math.max(0,cfg.goal-v.net),p=Math.max(0,Math.floor(v.net/cfg.goal*100));
+  const forecast=gap&&v.net>0&&v.count?('Perkiraan '+Math.ceil(gap*v.count/v.net)+' order lagi'+(h>0?' · ±'+Math.ceil(gap*h*60/v.net)+' menit':'')+' berdasarkan rata-rata hari ini.'):'';
+  return section('Target harian','ridePrefs','Atur')+card('<div class="between"><b>'+rp(cfg.goal)+'</b><strong>'+(gap?p+'%':'Tercapai ✓')+'</strong></div>'+bar(Math.min(100,p),100,2)+muted(gap?'Kurang '+rp(gap):'Target tercapai. Lebih '+rp(-cfg.goal+v.net))+(forecast?muted(forecast):''))
+}
+function shiftSummary(s){
+  const a=L.lines.findIndex(r=>r.t.id===s.start.id),b=L.lines.findIndex(r=>r.t.id===s.end.id);
+  const km=jarakSesi(s),h=(sinceWib(s.end.at)-sinceWib(s.start.at))/36e5;
+  const v=estimateNet(L.lines.slice(a,b+1),km,driverConfig());
+  return card('<h2>'+rp(v.net)+'</h2>'+muted((v.estimated?'Estimasi bersih':'Bersih sesi')+' · '+v.count+' order · '+clockText(h*36e5))+(s.diff!=null?muted('Selisih tunai '+rp(s.diff)):''))+costView(v,km,h)
+}
+function cockpit(rows){
+  const cfg=driverConfig(),{km,hours}=shiftDay(today()),v=estimateNet(rows,km,cfg),s=L.active;
+  const title=s?'Sedang narik':'Driver hari ini';
+  const elapsed=s?'<b id="rideClock">'+clockText(Date.now()-sinceWib(s.start.at))+'</b>':'<b>'+clockText(hours*36e5)+'</b>';
+  const warn=L.bal[4]<Math.max(0,data.target)?'<div class="alert between"><span>ShopeePay menipis · isi '+rp(topAmount())+'</span>'+btn('top','Top up','link')+'</div>':'';
+  return '<div class="hero" id="rideDay" data-minute="'+stamp_()+'" data-day="'+today()+'"><div class="between"><b>'+title+'</b>'+elapsed+'</div><h1>'+rp(v.net)+'</h1>'+muted((v.estimated?'Estimasi bersih hari ini':'Bersih hari ini')+' · '+v.count+' order')+'<div class="two section"><div>'+muted('ShopeePay')+'<b>'+rp(L.bal[4])+'</b></div><div>'+muted('Tunai Driver')+'<b>'+rp(L.bal[1])+'</b></div></div></div>'+warn+
+    section('Catat cepat')+'<div class="two">'+btn('rideOrder:COD','Order COD','primary')+btn('rideOrder:Non-COD','Order Non-COD','primary')+'</div><div class="group">'+['Bensin','Makan','Parkir'].map(k=>btn('rideCost:'+k,k,'soft chip')).join('')+'</div>'+
+    btn('new:'+(s?'Selesai':'Mulai'),s?'Selesai narik':'Mulai narik','wide '+(s?'danger':'soft'))+btn('repeat','Ulangi order terakhir','link wide')+
+    goalView(v,hours,cfg)+section('Kinerja hari ini')+muted('Waktu narik hari ini · '+clockText(hours*36e5))+costView(v,km,hours)+(!cfg.price?btn('ridePrefs','Isi harga BBM per liter','soft wide'):'')
+}
+
 function jarakSesi(s){
   return s?.end?.km!=null&&s.start.km!=null?s.end.km-s.start.km:null
 }
 function literBBM(km){
-  return (km/kmPerLiter).toLocaleString('id-ID',{maximumFractionDigits:2})+' liter'
+  return (km/driverConfig().rate).toLocaleString('id-ID',{maximumFractionDigits:2})+' liter'
 }
 function ringkasanBBM(sessions){
   const jarak=sessions.map(jarakSesi).filter(n=>n!=null),total=sum_(jarak);
-  return section('Estimasi BBM')+card((jarak.length?'<strong>'+literBBM(total)+'</strong>'+muted(total.toLocaleString('id-ID')+' km · '+jarak.length+' sesi selesai dengan odometer lengkap'):muted('Isi odometer saat mulai dan selesai narik untuk melihat estimasi.'))+muted('Patokan '+kmPerLiter+' km/liter · Saldo tidak dipotong.'))
+  return section('Estimasi BBM')+card((jarak.length?'<strong>'+literBBM(total)+'</strong>'+muted(total.toLocaleString('id-ID')+' km · '+jarak.length+' sesi selesai dengan odometer lengkap'):muted('Isi odometer saat mulai dan selesai narik untuk melihat estimasi.'))+muted('Patokan '+driverConfig().rate+' km/liter · Saldo tidak dipotong.'))
 }
 function driver(){
   const rows=byDay(),d=stats(rows),last=L.sessions.at(-1),hours={},daily={};
@@ -334,7 +418,8 @@ function driver(){
       (jarakSesi(last)!=null?muted('Jarak '+km+' km · Estimasi BBM '+literBBM(km)):'')+
       (last.diff!=null?'<b>Selisih tunai '+rp(last.diff)+'</b>':''))
   }
-  return metrics([['Order hari ini',d.count],['Bersih hari ini',rp(d.net)]])+section('Catat cepat')+'<div class="two">'+btn('new:Order','Catat order','primary')+btn('new:'+(L.active?'Selesai':'Mulai'),L.active?'Selesai narik':'Mulai narik','soft')+'</div>'+btn('repeat','Ulangi order terakhir','link wide')+detail+ringkasanBBM(L.sessions)+section('Jam ramai · semua order')+
+  if(last?.end)detail+=btn('rideSummary','Ringkasan sesi terakhir','soft wide');
+  return cockpit(rows)+detail+ringkasanBBM(L.sessions)+section('Jam ramai · semua order')+
     card(Object.entries(hours).sort((a,b)=>b[1]-a[1]).map(([h,n])=>'<div class="between"><b>'+h+'.00 WIB</b>'+n+' order</div>'+bar(n,Math.max(...Object.values(hours)))).join('')||'Belum ada order.')+
     section('Bersih per hari')+card(Object.entries(daily).reverse().map(([day,n])=>'<div class="between">'+dateText(day)+'<b>'+rp(n)+'</b></div>').join('')||'Belum ada pendapatan.')+section('Order hari ini')+'<div class="stack">'+(rows.filter(r=>r.t.count).reverse().map(r=>row(r.t)).join('')||blank('Belum ada order hari ini.'))+'</div>'
 }
@@ -505,7 +590,7 @@ function settings(){
   return card('<div class="row"><span class="avatar">'+E(data.name[0])+'</span><div class="fill"><h2>'+E(data.name)+'</h2>'+muted(N?'Buku Nurul':'Buku Istri')+'</div></div>'+
     btn('prefs','Nama dan saldo awal'+(N?' · target ShopeePay':''),'soft wide section')+
     '<div class="stack">'+btn('pin','Ganti PIN','soft')+btn('theme','Tema · '+(dark?'Gelap':'Terang'))+btn('mask','Samaran · '+(mask?'Aktif':'Nonaktif'))+btn('logout','Ganti nama / keluar','danger')+'</div>')+
-    (N?section('Pengelolaan')+'<div class="two">'+btn('page:Backup','Backup otomatis')+btn('page:Rekonsiliasi','Rekonsiliasi')+'</div>':'')
+    (N?btn('ridePrefs','Target harian dan BBM','wide soft section')+section('Pengelolaan')+'<div class="two">'+btn('page:Backup','Backup otomatis')+btn('page:Rekonsiliasi','Rekonsiliasi')+'</div>':'')
 }
 function prefs(){
   const v=data.v,old=data.open.slice(),req=rand();
@@ -557,6 +642,10 @@ async function clickAction(a){
     case 'theme':case 'mask':pref(data.p+k,(k==='theme'?dark:mask)?'':'1');accept({data});break;
     case 'logout':try{await rpc('api',token,{action:'logout'})}finally{signOut()}break;
     case 'add':menuAdd();break;
+    case 'ridePrefs':if(N)driverSettings();break;
+    case 'rideOrder':if(N)transaction('Order',{mode:x});break;
+    case 'rideCost':if(N)transaction('Keluar',{driver:true,w:1,cat:x});break;
+    case 'rideSummary':if(N&&L.sessions.at(-1)?.end)openForm('Ringkasan sesi',shiftSummary(L.sessions.at(-1)));break;
     case 'new':transaction(x);break;
     case 'top':transaction('Transfer',{to:4,w:L.bal[1]>=topAmount()?1:2,amount:topAmount()});break;
     case 'repeat':{
