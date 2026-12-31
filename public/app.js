@@ -222,9 +222,19 @@ function row(t){
   const title=k==='Transfer'?W[t.w]+' → '+W[t.to]:t.cat;
   return btn('detail:'+t.id,badge(k,k==='Masuk'?2:k==='Keluar'?1:0)+'<span class="fill"><b>'+E(title)+'</b>'+muted((W[t.w]||k)+' · '+t.at.slice(11))+'</span><b class="'+(e.inc?'pos':k==='Keluar'?'neg':'')+'">'+(amt?rp(amt):icon('next'))+'</b>','line')
 }
+function salamWib(){
+  const h=Number(stamp_().slice(11,13));
+  return 'Selamat '+(h<11?'pagi':h<15?'siang':h<19?'sore':'malam')
+}
+function nominalCepat(type){
+  const counts=new Map();
+  for(const {t} of L.lines)if(t.type===type&&t.amount>0)counts.set(t.amount,1+(counts.get(t.amount)||0));
+  const biasa=[...counts.keys()].sort((a,b)=>counts.get(b)-counts.get(a)||b-a).slice(0,4);
+  return [...new Set([...biasa,5000,10000,20000,35000,50000,100000])].slice(0,6)
+}
 function home(){
   const d=stats(byDay());
-  const hero='<div class="hero"><div class="between"><div><b>Halo, '+E(data.name)+'</b><small>Total saldo · 6 dompet</small></div>'+btn('reload',icon('Riwayat'),'round','Muat ulang')+'</div><h1>'+rp(L.total)+'</h1><div class="two"><div><small>↙ Masuk hari ini</small><b>'+rp(d.inc)+'</b></div><div><small>↗ Keluar hari ini</small><b>'+rp(d.out)+'</b></div></div></div>';
+  const hero='<div class="hero"><div class="between"><div><b>' +salamWib()+', '+E(data.name)+'</b><small>Total saldo · 6 dompet</small></div>'+btn('reload',icon('Riwayat'),'round','Muat ulang')+'</div><h1>'+rp(L.total)+'</h1><div class="two"><div><small>↙ Masuk hari ini</small><b>'+rp(d.inc)+'</b></div><div><small>↗ Keluar hari ini</small><b>'+rp(d.out)+'</b></div></div></div>';
   const quick='<div class="'+(N?'quick':'two section')+'">'+actions().slice(0,4).map((k,i)=>btn('new:'+k,badge(k,[2,1,0,3][i])+(N?k:i?'Catat Pengeluaran':'Catat Pemasukan'))).join('')+'</div>';
   const extra=N?'<div class="two section">'+btn('page:Laporan',muted('Insight · arus hari ini')+'<strong>'+rp(d.inc-d.out)+'</strong>'+muted(d.inc>=d.out?'Pemasukan menutup pengeluaran':'Pengeluaran lebih tinggi'),'tile')+btn('page:Driver',muted('Driver hari ini')+'<strong>'+rp(d.net)+'</strong>'+muted(d.count+' order · bersih'),'tile')+'</div>'+btn('new:Kirim',icon('Transfer')+'Transfer ke Istri','wide soft'):'';
   return hero+quick+section('Fitur utama')+featureCards()+alerts()+extra+section('Dompet saya','page:Pengaturan','Atur')+
@@ -413,7 +423,7 @@ function transaction(type,t={},special={}){
   if(type==='Order')html+=select('mode','Jenis order',['COD','Non-COD'],t.mode);
   if(!session){
     html+=number('amount',type==='Order'?'Nilai order (Rp)':cross?'Nominal diterima (Rp)':type==='Koreksi'?'Selisih bertanda, contoh -5000':'Nominal (Rp)',t.amount??'',type==='Koreksi'?null:1);
-    if(type!=='Koreksi')html+='<div class="group">'+[5000,10000,20000,35000,50000,100000].map(n=>btn('amount:'+n,money(n),'soft chip')).join('')+'</div>'
+    if(type!=='Koreksi')html+='<div class="group">'+nominalCepat(type).map(n=>btn('amount:'+n,money(n),'soft chip')).join('')+'</div>'
   }
   if(move)html+=number('admin','Biaya admin (opsional)',t.admin??0,0,true)+'<div class="info" id="preview"></div>';
   if(type==='Order')html+=number('fee','Fee total',t.fee??0)+'<div class="two">'+number('cash','Tips tunai',t.cash??0)+number('online','Tips online',t.online??0)+'</div>'+number('count','Jumlah order',t.count??1,1);
@@ -440,8 +450,9 @@ function preview(){
   $('preview').textContent='Total keluar '+rp(n)+' · Diterima '+rp(q.amount||0)+' · Sisa asal '+rp(L.bal[q.w]-n)
 }
 function detail(id){
-  const {t,inc,out,after}=L.lines.find(r=>r.t.id===id);
+  const {t,inc,out,after,delta}=L.lines.find(r=>r.t.id===id);
   let fields=[['Jenis',t.type],['Waktu',t.at.replace('T',' ')+' WIB'],['Dompet',W[t.w]],['Tujuan',W[t.to]],['Nominal',t.amount],['Admin',t.admin],['Fee',t.fee],['Tips tunai',t.cash],['Tips online',t.online],['Jumlah order',t.count?.toString()],['Odometer',t.km==null?null:t.km+' km'],['Tunai fisik',t.physical],['Selisih',t.physical==null?null:t.physical-after[1]],['Masuk',inc||null],['Keluar',out||null],['Catatan',t.note]];
+  delta.forEach((n,i)=>{if(n)fields.push(['Perubahan '+W[i],n],['Saldo sesudah · '+W[i],after[i]])});
   const html=fields.filter(([,v])=>v!=null&&v!=='').map(([k,v])=>'<div class="between info">'+muted(k)+'<b>'+E(typeof v==='number'?rp(v):v)+'</b></div>').join('')+
     (t.pair?(N?btn('cancel:'+id,'Batalkan transfer','wide danger'):muted('Transfer dari buku Nurul hanya dapat dilihat.')):'<div class="two">'+btn('edit:'+id,'Edit','soft')+btn('delete:'+id,['Mulai','Selesai'].includes(t.type)?'Batalkan sesi / catatan':'Hapus','danger')+'</div>');
   openForm(t.cat,html)
