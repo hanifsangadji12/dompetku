@@ -176,7 +176,12 @@ async function digit(k){
     try{
       const r=await rpc('login',chosen,mode,digits);token=r.token;if(!DEMO){pref('session',token);if(pref('session')!==token)notify('Penyimpanan peramban diblokir. Sesi hanya aktif di halaman ini.')}
       activation=confirmPin=digits=chosen='';await refresh()
-    }catch(e){confirmPin='';auth(chosen);throw e}
+    }catch(e){
+      confirmPin='';
+      if(mode==='create'&&/aktivasi|sudah dibuat/i.test(e.message)){activation='';auth()}
+      else auth(chosen);
+      throw e
+    }
   }
 }
 function signOut(){
@@ -507,6 +512,7 @@ async function clickAction(a){
     return auth(x)
   }
   if(k==='digit')return digit(x);
+  if(k==='close')return closeModal();
   if(!data)return;
   if(k==='drawer'){document.body.classList.toggle('open');return}
   document.body.classList.remove('open');
@@ -516,7 +522,6 @@ async function clickAction(a){
     case 'reload':await refresh();notify('Data diperbarui.');break;
     case 'theme':case 'mask':pref(data.p+k,(k==='theme'?dark:mask)?'':'1');accept({data});break;
     case 'logout':try{await rpc('api',token,{action:'logout'})}finally{signOut()}break;
-    case 'close':closeModal();break;
     case 'add':menuAdd();break;
     case 'new':transaction(x);break;
     case 'top':transaction('Transfer',{to:4,w:L.bal[1]>=topAmount()?1:2,amount:topAmount()});break;
