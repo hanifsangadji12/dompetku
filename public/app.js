@@ -309,6 +309,17 @@ function billRows(){
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left))+'</div><b>'+rp(x.amount)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day)+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
 function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
+const kmPerLiter=45;
+function jarakSesi(s){
+  return s?.end?.km!=null&&s.start.km!=null?s.end.km-s.start.km:null
+}
+function literBBM(km){
+  return (km/kmPerLiter).toLocaleString('id-ID',{maximumFractionDigits:2})+' liter'
+}
+function ringkasanBBM(sessions){
+  const jarak=sessions.map(jarakSesi).filter(n=>n!=null),total=sum_(jarak);
+  return section('Estimasi BBM')+card((jarak.length?'<strong>'+literBBM(total)+'</strong>'+muted(total.toLocaleString('id-ID')+' km · '+jarak.length+' sesi selesai dengan odometer lengkap'):muted('Isi odometer saat mulai dan selesai narik untuk melihat estimasi.'))+muted('Patokan '+kmPerLiter+' km/liter · Saldo tidak dipotong.'))
+}
 function driver(){
   const rows=byDay(),d=stats(rows),last=L.sessions.at(-1),hours={},daily={};
   for(const r of L.lines){
@@ -320,9 +331,10 @@ function driver(){
   if(last){
     const a=last.start,z=last.end,h=((Date.parse((z?z.at:stamp_())+'Z')-Date.parse(a.at+'Z'))/36e5),km=z&&a.km!=null&&z.km!=null?z.km-a.km:0;
     detail=section(z?'Sesi terakhir':'Sesi aktif')+card(row(a)+(z?row(z):'')+muted('Bersih sesi '+rp(last.net)+' · per jam '+(h>0?rp(Math.round(last.net/h)):'—')+' · per km '+(km>0?rp(Math.round(last.net/km)):'—'))+
+      (jarakSesi(last)!=null?muted('Jarak '+km+' km · Estimasi BBM '+literBBM(km)):'')+
       (last.diff!=null?'<b>Selisih tunai '+rp(last.diff)+'</b>':''))
   }
-  return metrics([['Order hari ini',d.count],['Bersih hari ini',rp(d.net)]])+section('Catat cepat')+'<div class="two">'+btn('new:Order','Catat order','primary')+btn('new:'+(L.active?'Selesai':'Mulai'),L.active?'Selesai narik':'Mulai narik','soft')+'</div>'+btn('repeat','Ulangi order terakhir','link wide')+detail+section('Jam ramai · semua order')+
+  return metrics([['Order hari ini',d.count],['Bersih hari ini',rp(d.net)]])+section('Catat cepat')+'<div class="two">'+btn('new:Order','Catat order','primary')+btn('new:'+(L.active?'Selesai':'Mulai'),L.active?'Selesai narik':'Mulai narik','soft')+'</div>'+btn('repeat','Ulangi order terakhir','link wide')+detail+ringkasanBBM(L.sessions)+section('Jam ramai · semua order')+
     card(Object.entries(hours).sort((a,b)=>b[1]-a[1]).map(([h,n])=>'<div class="between"><b>'+h+'.00 WIB</b>'+n+' order</div>'+bar(n,Math.max(...Object.values(hours)))).join('')||'Belum ada order.')+
     section('Bersih per hari')+card(Object.entries(daily).reverse().map(([day,n])=>'<div class="between">'+dateText(day)+'<b>'+rp(n)+'</b></div>').join('')||'Belum ada pendapatan.')+section('Order hari ini')+'<div class="stack">'+(rows.filter(r=>r.t.count).reverse().map(r=>row(r.t)).join('')||blank('Belum ada order hari ini.'))+'</div>'
 }
