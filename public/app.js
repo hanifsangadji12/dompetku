@@ -184,15 +184,19 @@ function splitForm(id){
 }
 function line43(a,b){return '<div class="between info"><span>'+E(a)+'</span><b>'+E(b)+'</b></div>'}
 // ---- Modern Pro 4.4 ----
+// Perhitungan tampilan tidak boleh mengunci login hanya karena ada
+// angka lama yang tidak bersih; bulatkan dan abaikan yang tidak valid.
+const safeSum=a=>(Array.isArray(a)?a:[]).reduce((s,n)=>s+(Number.isFinite(n)?Math.round(n):0),0);
+const safeLeft=d=>Math.max(0,(Number.isFinite(d.amount)?Math.round(d.amount):0)-safeSum((d.payments||[]).map(x=>x.amount)));
 function proData(){
   const p=extra().pro||{};
   return {assets:Array.isArray(p.assets)?p.assets:[],auto:p.auto||{enabled:false,tabungan:20,perawatan:10,darurat:10}}
 }
 function netWorth(){
-  const assets=sum_(proData().assets.map(x=>x.value));
-  const utang=sum_(extra().debts.filter(d=>d.kind==='Utang').map(left43));
-  const piutang=sum_(extra().debts.filter(d=>d.kind==='Piutang').map(left43));
-  const allocated=sum_(data.allocated||[]);
+  const assets=safeSum(proData().assets.map(x=>x.value));
+  const utang=safeSum(extra().debts.filter(d=>d.kind==='Utang').map(safeLeft));
+  const piutang=safeSum(extra().debts.filter(d=>d.kind==='Piutang').map(safeLeft));
+  const allocated=safeSum(data.allocated||[]);
   return {saldo:L.total,assets,utang,piutang,allocated,net:L.total+assets+piutang-utang}
 }
 function lastDays(n){
@@ -200,7 +204,8 @@ function lastDays(n){
   return L.lines.filter(r=>r.t.at.slice(0,10)>=from)
 }
 function healthScore(){
-  const d90=stats(lastDays(90)),d30=stats(lastDays(30));
+  const safeStats=lines=>({inc:safeSum(lines.map(r=>r.inc)),out:safeSum(lines.map(r=>r.out))});
+  const d90=safeStats(lastDays(90)),d30=safeStats(lastDays(30));
   const monthlyOut=d90.out/3,monthlyIn=d90.inc/3;
   const nw=netWorth();
   const emergency=monthlyOut?nw.allocated/monthlyOut:0;
@@ -215,13 +220,13 @@ function healthScore(){
     ['Tagihan bulan ini',paidRatio*15,bills.length?bills.filter(x=>x.paid).length+' dari '+bills.length+' lunas':'tidak ada tagihan'],
     ['Konsistensi catat',Math.min(10,activeDays/20*10),activeDays+' hari tercatat / 30 hari']
   ];
-  const score=Math.round(sum_(parts.map(x=>x[1])));
+  const score=Math.round(safeSum(parts.map(x=>x[1])));
   const weakest=parts.slice().sort((a,b)=>a[1]/ (a[0]==='Tagihan bulan ini'?15:a[0]==='Konsistensi catat'?10:25)-b[1]/(b[0]==='Tagihan bulan ini'?15:b[0]==='Konsistensi catat'?10:25))[0];
   return {score,parts,weakest,monthlyIn,monthlyOut}
 }
 function forecast(){
-  const d=stats(lastDays(30)),daily=(d.inc-d.out)/30;
-  const bills=billList().filter(x=>!x.paid),sisaTagihan=sum_(bills.map(x=>x.sisa));
+  const lines=lastDays(30),d={inc:safeSum(lines.map(r=>r.inc)),out:safeSum(lines.map(r=>r.out))},daily=(d.inc-d.out)/30;
+  const bills=billList().filter(x=>!x.paid),sisaTagihan=safeSum(bills.map(x=>x.sisa));
   return [30,60,90].map(n=>({n,base:L.total+daily*n-sisaTagihan,hemat:L.total+(daily+d.out/30*0.1)*n-sisaTagihan}))
 }
 function parseNatural(text){
@@ -538,7 +543,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 4.4':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.4.1':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -593,7 +598,7 @@ function render(){
   if(![...tabs(),...features,...extraPages,'Pengaturan',...(N?['Backup','Rekonsiliasi']:[])].includes(page))page='Beranda';
   document.body.className='inside'+(dark?' dark':'');
   const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,5)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.1</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -603,7 +608,7 @@ function render(){
 }
 function byDay(){return L.lines.filter(x=>x.t.at.startsWith(today()))}
 function stats(lines){
-  const get=k=>sum_(lines.map(r=>r[k]));return {inc:get('inc'),out:get('out'),net:get('net'),count:sum_(lines.map(r=>r.t.count||0))}
+  const get=k=>safeSum(lines.map(r=>r[k]));return {inc:get('inc'),out:get('out'),net:get('net'),count:safeSum(lines.map(r=>r.t.count||0))}
 }
 function row(t){
   const e=effect_(t),k=t.type,amt=e.inc||e.out&&k!=='Transfer'&&-e.out||(t.mode==='Non-COD'?0:t.amount)||0;
@@ -698,7 +703,7 @@ function billRows(){
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left)+(x.paidAmount?' · sudah dibayar '+rp(x.paidAmount)+' dari '+rp(x.amount):''))+'</div><b>'+rp(paid?x.amount:x.sisa)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day+(paid||!x.paidAmount?'':' · sisa tagihan'))+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
 function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
-document.title='DompetKu 4.4';
+document.title='DompetKu 4.4.1';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
