@@ -262,7 +262,7 @@ function componentAlerts(){
  return Object.entries(data.s.parts||{}).map(([k,x])=>{const n=km==null?null:x.km+x.interval-km;return {text:componentNames[k]+' · '+(n==null?'menunggu odometer':n<0?'lewat '+(-n)+' km':'sisa '+n+' km'),score:n==null?999:n/200}})
 }
 function fuelForm(service=false){
- const base={action:'save',type:'Keluar',driver:N,req:rand()};
+ const base={action:'save',type:'Keluar',driver:N&&!service,req:rand()};
  openForm(service?'Biaya bengkel':'Isi BBM',wallet('w','Dompet')+number('amount','Biaya aktual', '',1)+number('odo','Odometer saat ini',data.s.vehicle.km??'')+
  (service?field('shop','Bengkel')+field('task','Pekerjaan / komponen'):field('liters','Liter aktual','','number','min="0.001" step="0.001" required')+'<label class="row"><input name="full" type="checkbox">Tangki penuh setelah isi</label>')+field('at','Waktu WIB',stamp_(),'datetime-local'),q=>{
  const note=service?'#bengkel '+q.odo+' km · '+q.shop+' · '+q.task:'#bbm '+q.odo+' km · '+q.liters+' L'+(q.full?' · penuh':'');
@@ -418,7 +418,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 4.4.3':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.4.4':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -446,7 +446,7 @@ function signOut(){
 }
 function accept(r){
   ok_(r&&r.data&&Array.isArray(r.data.rows)&&r.data.s&&Array.isArray(r.data.open),'Jawaban backend tidak lengkap. Periksa deployment Apps Script dan APPS_SCRIPT_URL.');
-  data=r.data;N=data.p==='nurul';L=ledger_(data.open,data.rows);
+  data=r.data;N=data.p==='nurul';L=ledger_(data.open,data.rows.map(tanpaBengkel));
   mask=!!pref(data.p+'mask');dark=!!pref(data.p+'theme');
   render();if(r.message)notify(r.message);
   if(data.apiVersion!==44&&!versionWarned){
@@ -455,7 +455,14 @@ function accept(r){
   }
 }
 async function refresh(){const seq=++epoch;const r=await rpc('api',token,{action:'read'});if(seq===epoch)accept(r)}
+function biayaBengkel(t){
+  return t.type==='Keluar' && (/^(perawatan|servis|bengkel|ganti oli)(\s|$)/i.test(String(t.cat||'').trim()) || /^#bengkel\b/i.test(t.note||''))
+}
+function tanpaBengkel(t){
+  return t.driver && biayaBengkel(t)?{...t,driver:false}:t
+}
 async function save(q){
+  q=tanpaBengkel(q);
   if(!navigator.onLine){ok_(q.action==='save'&&!q.id&&['Masuk','Keluar','Order'].includes(q.type),'Hubungkan internet untuk tindakan ini.');return enqueue(q)}
   epoch++;let r;
   try{r=await rpc('api',token,q)}catch(e){
@@ -478,7 +485,7 @@ function render(){
   document.body.className='inside'+(dark?' dark':'');
   const priorScroll=document.querySelector('aside')?.scrollTop||0;
   const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,4)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.3</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.4</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -584,7 +591,7 @@ function billRows(){
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left)+(x.paidAmount?' · sudah dibayar '+rp(x.paidAmount)+' dari '+rp(x.amount):''))+'</div><b>'+rp(paid?x.amount:x.sisa)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day+(paid||!x.paidAmount?'':' · sisa tagihan'))+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
 function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
-document.title='DompetKu 4.4.3';
+document.title='DompetKu 4.4.4';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
@@ -810,6 +817,17 @@ function transaction(type,t={},special={}){
   if(t.bill)html+=muted('Jangan hapus penanda #tagihan.');
   const title=cross?'Transfer ke Istri':special.action==='pay'?'Bayar tagihan':special.action==='care'?'Catat perawatan':type+(session?' narik':'');
   openForm((t.id?'Edit · ':'')+title,html,submitter(base));preview();
+  if(N&&type==='Keluar'){
+    const {cat,driver}=$('editor').elements;
+    const syncCost=()=>{
+      const care=biayaBengkel({type,cat:cat.value,note:t.note});
+      if(care)driver.checked=false;
+      driver.disabled=care;
+      driver.closest('label').hidden=care;
+      driver.closest('label').style.display=care?'none':'';
+    };
+    if(cat&&driver){cat.addEventListener('input',syncCost);syncCost()}
+  }
   if(type==='Order'){
     const {mode,amount}=$('editor').elements;
     const label=amount.closest('label'),chips=label.nextElementSibling;
@@ -924,7 +942,7 @@ async function clickAction(a){
       ok_(z,'Belum ada order.');transaction('Order',{...z.t,id:null,at:stamp_()});break
     }
     case 'amount':$('editor').elements.amount.value=x;preview();break;
-    case 'cat':$('editor').elements.cat.value=$('cats').options[+x].value;break;
+    case 'cat':$('editor').elements.cat.value=$('cats').options[+x].value;$('editor').elements.cat.dispatchEvent(new Event('input'));break;
     case 'detail':detail(x);break;
     case 'edit':transaction(t.type,t);break;
     case 'cancel':case 'delete':
