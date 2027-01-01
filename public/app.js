@@ -418,7 +418,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 4.4.4':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.4.5':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -485,7 +485,7 @@ function render(){
   document.body.className='inside'+(dark?' dark':'');
   const priorScroll=document.querySelector('aside')?.scrollTop||0;
   const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,4)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.4</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.4.5</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -590,8 +590,11 @@ function billRows(){
   const list=billList().filter(x=>key_(x.name).includes(key_(billing)));
   return [false,true].map(paid=>section(paid?'Sudah dibayar':'Tagihan mendatang')+'<div class="stack">'+(list.filter(x=>!!x.paid===paid).map(x=>card('<div class="row">'+badge('Tagihan',paid?2:0)+'<div class="fill"><b>'+E(x.name)+'</b>'+muted(paid?'Dibayar '+x.paid:due(x.left)+(x.paidAmount?' · sudah dibayar '+rp(x.paidAmount)+' dari '+rp(x.amount):''))+'</div><b>'+rp(paid?x.amount:x.sisa)+'</b></div><div class="between">'+muted('Setiap tanggal '+x.day+(paid||!x.paidAmount?'':' · sisa tagihan'))+'<div class="group">'+btn('manage:bill:'+x.id,'Edit','link')+(paid?'':btn('pay:'+x.id,'Bayar','soft chip'))+'</div></div>')).join('')||blank('Tidak ada tagihan.'))+'</div>').join('')
 }
-function metrics(list){return '<div class="two">'+list.map(([k,v])=>card(muted(k)+'<strong>'+E(v)+'</strong>')).join('')+'</div>'}
-document.title='DompetKu 4.4.4';
+function metrics(list){return '<div class="two">'+list.map(([k,v,action])=>{
+  const content=muted(k)+'<strong>'+E(v)+'</strong>';
+  return action?btn(action,content+'<small class="link">Lihat rincian ›</small>','card costLink'):card(content)
+}).join('')+'</div>'}
+document.title='DompetKu 4.4.5';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
@@ -619,17 +622,17 @@ function tickDriver(){
 }
 setInterval(tickDriver,1000);
 function estimateNet(lines,km,cfg){
-  let gross=0,fuel=0,other=0,count=0;
+  const charges=[]; let gross=0,fuel=0,other=0,count=0;
   for(const r of lines){
     if(r.t.type==='Order'){gross+=r.inc;count+=r.t.count}
     if(r.net<0){
       if(r.t.type==='Keluar'&&r.t.driver&&/^(bbm|bensin|pertalite|pertamax|bahan bakar)(\s|$)/i.test(r.t.cat.trim()))fuel-=r.net;
-      else other-=r.net
+      else {other-=r.net;charges.push(r)}
     }
   }
   const estimate=km!=null&&cfg.price?Math.round(km*cfg.price/cfg.rate):null;
   const cost=fuel||estimate||0;
-  return {gross,count,fuel,other,estimate,cost,net:gross-other-cost,cash:gross-other-fuel,estimated:!fuel&&estimate!=null}
+  return {gross,count,fuel,other,charges,estimate,cost,net:gross-other-cost,cash:gross-other-fuel,estimated:!fuel&&estimate!=null}
 }
 function shiftDay(day){
   const start=sinceWib(day+'T00:00'),end=start+86400000;
@@ -644,10 +647,31 @@ function shiftDay(day){
   }
   return {hours:duration/36e5,km:complete&&!missing?km:null}
 }
-function costView(v,km,h){
+function driverCharges(start,end){
+  if(!N)return;
+  let rows=byDay();
+  if(start){
+    const a=L.lines.findIndex(r=>r.t.id===start&&r.t.type==='Mulai');
+    const b=L.lines.findIndex(r=>r.t.id===end&&r.t.start===start);
+    if(a<0||b<=a)return openForm('Sesi berubah',muted('Muat ulang halaman Driver.'));
+    rows=L.lines.slice(a,b+1)
+  }
+  const {charges,other}=estimateNet(rows,null,driverConfig());
+  const items=charges.reverse().map(({t,net})=>{
+    const transfer=t.type==='Transfer';
+    const title=transfer?'Admin transfer':t.cat;
+    const wallet=transfer?W[t.w]+' → '+W[t.to]:W[t.w];
+    return '<div class="card" style="overflow-wrap:anywhere"><div class="between"><b>'+E(title)+'</b><strong>'+rp(-net)+'</strong></div>'+
+      muted(wallet+' · '+t.at.replace('T',' ')+' WIB')+(t.note?muted(t.note):'')+
+      '<div class="two section">'+btn('detail:'+t.id,'Detail','soft')+(t.pair?'':btn('edit:'+t.id,'Edit','primary'))+'</div></div>'
+  }).join('');
+  openForm('Biaya lain & admin','<div class="between info">'+muted(start?'Total sesi ini':'Total hari ini')+'<b>'+rp(other)+'</b></div>'+
+    (items?muted('Untuk transfer, hanya biaya admin yang dihitung.')+'<div class="stack section">'+items+'</div>':blank('Belum ada biaya lain atau admin.')))
+}
+function costView(v,km,h,scope=''){
   const unit=(n,d)=>d>0?rp(Math.round(n/d)):'—';
   const fields=[['Pendapatan kotor',rp(v.gross)],['Biaya lain & admin',rp(v.other)],['Jarak',km==null?'—':km+' km'],['Estimasi BBM',km==null?'—':literBBM(km)],['Biaya BBM tercatat',rp(v.fuel)],['Perkiraan biaya BBM',v.estimate==null?'—':rp(v.estimate)],['Bersih per jam',unit(v.net,h)],['Bersih per km',unit(v.net,km)]];
-  return metrics(fields)+card('<div class="between">'+muted('Bersih tercatat')+'<b>'+rp(v.cash)+'</b></div>'+muted(v.fuel?'Memakai pembelian BBM operasional. Estimasi tidak dipotong lagi.':v.estimated?'Estimasi BBM hanya mengurangi proyeksi bersih. Saldo tetap.':'Belum ada biaya BBM operasional. Estimasi perlu harga dan odometer lengkap dalam hari yang sama.'))
+  return metrics(fields.map((item,i)=>i===1?[...item,'driverCharges'+scope]:item))+card('<div class="between">'+muted('Bersih tercatat')+'<b>'+rp(v.cash)+'</b></div>'+muted(v.fuel?'Memakai pembelian BBM operasional. Estimasi tidak dipotong lagi.':v.estimated?'Estimasi BBM hanya mengurangi proyeksi bersih. Saldo tetap.':'Belum ada biaya BBM operasional. Estimasi perlu harga dan odometer lengkap dalam hari yang sama.'))
 }
 function goalView(v,h,cfg){
   const gap=Math.max(0,cfg.goal-v.net),p=Math.max(0,Math.floor(v.net/cfg.goal*100));
@@ -658,7 +682,7 @@ function shiftSummary(s){
   const a=L.lines.findIndex(r=>r.t.id===s.start.id),b=L.lines.findIndex(r=>r.t.id===s.end.id);
   const km=jarakSesi(s),h=(sinceWib(s.end.at)-sinceWib(s.start.at))/36e5;
   const v=estimateNet(L.lines.slice(a,b+1),km,driverConfig());
-  return splitView(s)+card('<h2>'+rp(v.net)+'</h2>'+muted((v.estimated?'Estimasi bersih':'Bersih sesi')+' · '+v.count+' order · '+clockText(h*36e5))+(s.diff!=null?muted('Selisih tunai '+rp(s.diff)):''))+costView(v,km,h)
+  return splitView(s)+card('<h2>'+rp(v.net)+'</h2>'+muted((v.estimated?'Estimasi bersih':'Bersih sesi')+' · '+v.count+' order · '+clockText(h*36e5))+(s.diff!=null?muted('Selisih tunai '+rp(s.diff)):''))+costView(v,km,h,':'+s.start.id+':'+s.end.id)
 }
 function cockpit(rows){
   const cfg=driverConfig(),{km,hours}=shiftDay(today()),v=estimateNet(rows,km,cfg),s=L.active;
@@ -943,6 +967,7 @@ async function clickAction(a){
     }
     case 'amount':$('editor').elements.amount.value=x;preview();break;
     case 'cat':$('editor').elements.cat.value=$('cats').options[+x].value;$('editor').elements.cat.dispatchEvent(new Event('input'));break;
+    case 'driverCharges':driverCharges(x,y);break;
     case 'detail':detail(x);break;
     case 'edit':transaction(t.type,t);break;
     case 'cancel':case 'delete':
