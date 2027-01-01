@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DompetKu 4.4.2</title>
+<title>DompetKu 4.4.3</title>
 <style>
 :root{--bg:#f2f4f8;--paper:#fff;--ink:#101b31;--mut:#627187;--blue:#0961ce;--pale:#e7f1ff;--green:#087e5f;--red:#bb394e;--line:#e6eaf1;--warn:#fff3db;--brown:#925112;color-scheme:light}
 body.dark{--bg:#0c1424;--paper:#172338;--ink:#f2f6ff;--mut:#a9b9d3;--blue:#82bbff;--pale:#213e65;--green:#54dbad;--red:#ff8fa0;--line:#2a3c56;--warn:#402f20;--brown:#ffd58b;color-scheme:dark}
@@ -78,7 +78,14 @@ body.busy:before{content:"";position:fixed;inset:0 0 auto;height:3px;background:
 @media(min-width:680px){.four{grid-template-columns:repeat(4,minmax(0,1fr))}.wallets{grid-template-columns:repeat(3,minmax(0,1fr))}.hero{padding:27px}.cols{display:grid;grid-template-columns:1.15fr 1fr;gap:18px;align-items:start}.quick button{flex-direction:row;font-size:14px}.quick{gap:12px}}
 @media(min-width:900px){body.inside{padding-left:252px}aside{transform:none}nav,#menu,.open #shade{display:none}#app{padding:12px 32px 100px}.fab{bottom:28px;right:34px}.feature,.tile{padding:18px}.section{margin-top:26px}}
 @media print{body,body.dark{--bg:#fff;--paper:#fff;--ink:#111;--mut:#333;--blue:#1259bb;--line:#ccc;--green:#166148;--red:#a11;color-scheme:light;print-color-adjust:exact;-webkit-print-color-adjust:exact}body.inside,#app{padding:0}nav,aside,button,dialog,#toast,#shade,.fab{display:none!important}.card,.line{break-inside:avoid;border:1px solid #ddd}}
-.cal43{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:14px 0}.cal43 button{font-size:14px;padding:3px;min-width:0;border-radius:12px;background:var(--bg);min-height:46px}.cal43 button.picked{background:var(--blue);color:#fff}.print43{display:none}.print43 table{border-collapse:collapse;width:100%}.print43 td,.print43 th{text-align:left;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}@media print{.print43{display:block;font-size:11px}.print43 tr{break-inside:avoid}header{position:static}body{font-size:11px}main{max-width:none}.print43 h2{margin-top:18px}} </style>
+.cal43{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:3px;text-align:center;margin:14px 0}.cal43 button{font-size:14px;padding:3px;min-width:0;border-radius:12px;background:var(--bg);min-height:46px}.cal43 button.picked{background:var(--blue);color:#fff}.print43{display:none}.print43 table{border-collapse:collapse;width:100%}.print43 td,.print43 th{text-align:left;padding:8px;border-bottom:1px solid #ddd;overflow-wrap:anywhere}@media print{.print43{display:block;font-size:11px}.print43 tr{break-inside:avoid}header{position:static}body{font-size:11px}main{max-width:none}.print43 h2{margin-top:18px}}
+aside{overscroll-behavior:contain;padding-bottom:calc(32px + env(safe-area-inset-bottom))}
+@media(min-width:900px) and (max-height:920px){aside{padding-top:10px}aside button{min-height:32px;padding-block:5px}aside h3{margin:10px 0 4px}}
+.cal43 .markToday{outline:2px solid var(--blue);outline-offset:-2px}
+.cal43 .picked{font-weight:bold}
+.print43 td:nth-child(3),.print43 td:nth-child(4){text-align:right;white-space:nowrap}
+@media print{.print43 tr{break-inside:avoid}.print43 thead{display:table-header-group}.print43{break-before:page}aside,#shade{display:none!important}}
+</style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon192.png"><meta name="theme-color" content="#145ec3"></head>
 <body>
 <div id="shell"></div>
