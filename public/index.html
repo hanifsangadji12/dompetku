@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DompetKu 4.4.5</title>
+<title>DompetKu 4.9.0</title>
 <style>
 :root{--bg:#f2f4f8;--paper:#fff;--ink:#101b31;--mut:#627187;--blue:#0961ce;--pale:#e7f1ff;--green:#087e5f;--red:#bb394e;--line:#e6eaf1;--warn:#fff3db;--brown:#925112;color-scheme:light}
 body.dark{--bg:#0c1424;--paper:#172338;--ink:#f2f6ff;--mut:#a9b9d3;--blue:#82bbff;--pale:#213e65;--green:#54dbad;--red:#ff8fa0;--line:#2a3c56;--warn:#402f20;--brown:#ffd58b;color-scheme:dark}
@@ -85,7 +85,23 @@ aside{overscroll-behavior:contain;padding-bottom:calc(32px + env(safe-area-inset
 .cal43 .picked{font-weight:bold}
 .print43 td:nth-child(3),.print43 td:nth-child(4){text-align:right;white-space:nowrap}
 @media print{.print43 tr{break-inside:avoid}.print43 thead{display:table-header-group}.print43{break-before:page}aside,#shade{display:none!important}}
-.costLink{text-align:left;width:100%;cursor:pointer}.costLink:hover,.costLink:focus-visible{outline:2px solid #3885ed}.costLink small:last-child{display:block;margin-top:6px;color:#2374de}</style>
+.costLink{text-align:left;width:100%;cursor:pointer}.costLink:hover,.costLink:focus-visible{outline:2px solid #3885ed}.costLink small:last-child{display:block;margin-top:6px;color:#2374de}
+.pad49{margin:10px 0;color:var(--blue)}.pad49 summary{cursor:pointer;padding:9px;font-weight:600}.pad49 div{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}.pad49 button{padding:10px 3px;min-height:46px;font-size:16px}.pad49 output{display:block;text-align:right;padding:8px;font-size:20px;overflow-wrap:anywhere}
+@media screen{
+body[data-tint=Hijau]{--blue:#007958;--pale:#daf7ec;--accent:#008161}
+body[data-tint=Ungu]{--blue:#7644ce;--pale:#efe7ff;--accent:#7748d5}
+body.dark[data-tint=Hijau]{--blue:#82efbf;--pale:#163831}
+body.dark[data-tint=Ungu]{--blue:#ccaaff;--pale:#30294a}
+body:is([data-tint=Ungu],[data-tint=Hijau]) :is(.primary,.fab,.active,.hero){background:linear-gradient(120deg,#142854,var(--accent))}
+body[data-large=Besar] :is(main,aside,dialog){font-size:17px}body[data-large="Ekstra besar"] :is(main,aside,dialog){font-size:19px}
+body:is([data-large=Besar],[data-large="Ekstra besar"]) :is(main,dialog) :is(button,small,label,input,select){font-size:.91em;overflow-wrap:anywhere}
+.ride49 main :is(.primary,.chip,.danger){min-height:62px;font-size:18px;flex-grow:1}
+#status49{font-size:11px;color:var(--mut)}.busy #status49{color:var(--blue)}
+}
+@media screen and (max-width:899px){dialog[open]{margin:auto auto 0;width:100%;max-width:600px;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}nav{border-radius:18px 18px 0 0;box-shadow:0 -6px 25px #1234660b}.fab{left:50%;transform:translateX(-50%);bottom:calc(73px + env(safe-area-inset-bottom))}#app{padding-bottom:148px}main{overflow-wrap:anywhere}}
+@media(prefers-reduced-motion:no-preference){dialog[open]{animation:up49 .16s ease-out}@keyframes up49{from{opacity:.5;transform:translateY(12px)}}}
+@media print{#status49,.pad49{display:none!important}}
+.hero .flowBtn49{background:transparent;color:inherit;text-align:left;padding:0}.flowBtn49:focus-visible{outline:2px solid white}</style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon192.png"><meta name="theme-color" content="#145ec3"></head>
 <body>
 <div id="shell"></div>
