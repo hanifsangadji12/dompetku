@@ -421,7 +421,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 4.9.0':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 4.9.1':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -573,12 +573,13 @@ function batch49(){
  openForm('Catat beberapa pengeluaran',wallet('w','Dompet')+muted('Hingga 5 baris. Diproses berurutan. Baris yang sudah tersimpan tetap tercatat.')+reqs.map((_,i)=>'<div class="two">'+field('c'+i,'Kategori '+(i+1),'','text','maxlength="64"')+number('n'+i,'Rupiah','',1,true)+'</div>').join(''),async q=>{
   ok_(navigator.onLine,'Perlu internet.');let book;
   for(let i=0;i<5;i++){
-   if(done.has(i)||!q['c'+i]&&!q['n'+i])continue;
+   if(done.has(i))continue;
+   if(!sent.has(i)&&!q['c'+i]&&!q['n'+i])continue;
    ok_(q['c'+i]?.trim()&&q['n'+i]>0,'Lengkapi baris '+(i+1));
   }
   for(let i=0;i<5;i++){
    if(done.has(i)||!q['c'+i])continue;
-   const item={action:'save',sv:data.s.v,type:'Keluar',w:q.w??Number($('editor').elements.w.value),amount:q['n'+i],cat:q['c'+i].trim(),at,req:reqs[i],note:'',driver:false};
+   const item={action:'save',sv:sent.has(i)?JSON.parse(sent.get(i)).sv:data.s.v,type:'Keluar',w:q.w??Number($('editor').elements.w.value),amount:q['n'+i],cat:q['c'+i].trim(),at,req:reqs[i],note:'',driver:false};
    if(sent.has(i))ok_(JSON.stringify(item)===sent.get(i),'Periksa riwayat sebelum mengubah percobaan sebelumnya.');
    if(!sent.has(i)&&duplicate49(item)&&!confirm('Baris '+(i+1)+' mirip transaksi sebelumnya. Tetap simpan?'))return;
    sent.set(i,JSON.stringify(item));
@@ -600,6 +601,7 @@ function calc49(s){
 function pad49(){
  const form=$('editor'),el=form.elements.amount;
  if(!el)return;
+ el.addEventListener('input',()=>{const out=form.querySelector('.pad49 output');if(out){delete out.dataset.expr;out.textContent=el.value}});
  el.closest('label').insertAdjacentHTML('afterend','<details class="pad49"><summary>Keypad & kalkulator</summary><output></output><div>'+['7','8','9','÷','4','5','6','×','1','2','3','−','0','00','000','+','C','⌫','=','Pakai'].map(x=>btn('key49:'+x,x,x==='Pakai'?'primary':'soft')).join('')+'</div></details>')
 }
 function key49(x){
@@ -612,7 +614,12 @@ function key49(x){
 async function act49(k,x,y){
  switch(k){
  case 'emergency49':{const d=data.s.saving.find(t=>key_(t.name)==='dana darurat');manage('saving',d?.id);if(!d)$('editor').elements.namedItem('name').value='Dana darurat';return}
- case 'flow49':{
+ case 'top49':{
+ const rows=filtered(),name=ranked491(rows)[0]?.[0];
+ const matched=rows.filter(r=>r.out&&category491(r)===name);
+ openForm(name||'Kategori terbesar',matched.length?line43('Total pengeluaran',rp(sum_(matched.map(r=>r.out))))+'<div class="stack">'+matched.reverse().map(r=>r.t.type==='Transfer'?btn('detail:'+r.t.id,'<span class="fill"><b>Admin transfer</b>'+muted(W[r.t.w]+' → '+W[r.t.to]+' · '+r.t.at.replace('T',' '))+'</span><b>'+rp(r.out)+'</b>','line'):row(r.t)).join('')+'</div>':blank('Belum ada pengeluaran.'));return
+}
+case 'flow49':{
  const list=x==='day'?byDay():filtered();
  return lineList49('Rincian transaksi',list.filter(r=>y==='in'?r.inc:y==='out'?r.out:r.inc||r.out))
 }
@@ -714,7 +721,7 @@ function render(){
   document.body.className='inside'+(dark?' dark':'');
   const priorScroll=document.querySelector('aside')?.scrollTop||0;
   const groups=[['Utama',tabs()],['Catatan',actions()],['Fitur utama',features],['Keuangan',extraPages.slice(0,4)],['Kelola',N?['Rekonsiliasi','Backup','Aktivitas','Perangkat','Pengaturan']:['Aktivitas','Perangkat','Pengaturan']]];
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.9.0</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 4.9.1</strong></div>'+
     groups.map(([h,g])=>'<h3>'+h+'</h3>'+g.map(a=>nav(a,true)).join('')).join('')+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+(labels[page]||page)+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -823,7 +830,7 @@ function metrics(list){return '<div class="two">'+list.map(([k,v,action])=>{
   const content=muted(k)+'<strong>'+E(v)+'</strong>';
   return action?btn(action,content+'<small class="link">Lihat rincian ›</small>','card costLink'):card(content)
 }).join('')+'</div>'}
-document.title='DompetKu 4.9.0';
+document.title='DompetKu 4.9.1';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
@@ -987,13 +994,17 @@ function graph(rows){
   if(n===1)points.push('490,'+points[0].split(',')[1]);
   return card('<div class="between"><b>'+flow+' per hari</b>'+muted('Puncak '+rp(Math.max(0,...daily.values())))+'</div><svg class="chart" viewBox="0 0 500 150" preserveAspectRatio="none"><defs><linearGradient id="blue" x2="0" y2="1"><stop stop-color="#2084ed" stop-opacity=".42"/><stop offset="1" stop-color="#2084ed" stop-opacity=".02"/></linearGradient></defs><polygon fill="url(#blue)" points="10,145 '+points.join(' ')+' 490,145"/><polyline fill="none" stroke="#227ee3" stroke-width="3" points="'+points.join(' ')+'"/></svg><div class="between">'+muted(dateText(ago(n-1)))+muted(dateText(today()))+'</div>')
 }
+function category491(r){return r.t.type==='Transfer'?'Biaya admin':r.t.cat}
+function ranked491(rows){
+  const cats=new Map();
+  for(const r of rows)if(r.out){const k=category491(r);cats.set(k,(cats.get(k)||0)+r.out)}
+  return [...cats].sort((a,b)=>b[1]-a[1])
+}
 function report(){
-  const rows=filtered(),d=stats(rows),cats=new Map();
-  rows.forEach(r=>{if(r.out){const k=r.t.type==='Transfer'?'Biaya admin':r.t.cat;cats.set(k,(cats.get(k)||0)+r.out)}});
-  const list=[...cats].sort((a,b)=>b[1]-a[1]);let at=0;
+  const rows=filtered(),d=stats(rows),list=ranked491(rows);let at=0;
   const colors=list.map(([,v],i)=>{let a=at;at+=v/d.out*100;return palette[i%6]+' '+a+'% '+at+'%'}).join(',');
   const chips=(a,vs,val)=>'<div class="group">'+vs.map(k=>btn(a+':'+k,k,'chip '+(val===k?'active':''))).join('')+'</div>';
-  return chips('period',['Harian','7 hari','Bulanan','Semua'],period)+section(period+' · '+data.name)+metrics([['Masuk',rp(d.inc),'flow49:period:in'],['Keluar',rp(d.out),'flow49:period:out'],['Surplus',rp(d.inc-d.out),'flow49:period:all'],['Kategori terbesar',list[0]?.[0]||'—','flow49:period:out']])+
+  return chips('period',['Harian','7 hari','Bulanan','Semua'],period)+section(period+' · '+data.name)+metrics([['Masuk',rp(d.inc),'flow49:period:in'],['Keluar',rp(d.out),'flow49:period:out'],['Surplus',rp(d.inc-d.out),'flow49:period:all'],['Kategori terbesar',list[0]?.[0]||'—','top49']])+
     (N?'<div class="section">'+chips('flow',['Masuk','Keluar'],flow)+'</div>'+graph(rows):'')+
     section('Pengeluaran per kategori')+card('<div class="row">'+(N?'<div class="ring" style="background:conic-gradient('+(colors||'#ddd 0% 100%')+')"></div>':'')+'<div class="fill">'+(list.map(([k,v],i)=>'<div class="between"><span><b style="color:'+palette[i%6]+'">●</b> '+E(k)+'</span><b>'+rp(v)+'</b></div>').join('')||'Belum ada pengeluaran.')+'</div></div>')+
     '<div class="two section">'+btn('csv','Ekspor CSV','primary')+btn('print','Cetak / PDF')+'</div>'+insight43()+print43(rows)
@@ -1092,7 +1103,7 @@ function transaction(type,t={},special={}){
     };
     mode.addEventListener('change',sync);sync()
   }
-  if(!session&&type!=='Koreksi'){pad49();if(type==='Order'){const pad=modal.querySelector('.pad49'),m=$('editor').elements.mode;const updatePad=()=>pad.hidden=m.value!=='COD';m.addEventListener('change',updatePad);updatePad()}}
+  if(!session&&type!=='Koreksi'){pad49();if(type==='Order'){const pad=modal.querySelector('.pad49'),m=$('editor').elements.mode;const updatePad=()=>{pad.hidden=m.value!=='COD';if(pad.hidden){pad.open=false;const out=pad.querySelector('output');delete out.dataset.expr;out.textContent=''}};m.addEventListener('change',updatePad);updatePad()}}
 }
 function preview(){
   if(!$('preview'))return;
@@ -1196,7 +1207,7 @@ async function clickAction(a){
       const z=[...L.lines].reverse().find(r=>r.t.type==='Order');
       ok_(z,'Belum ada order.');transaction('Order',{...z.t,id:null,at:stamp_()});break
     }
-    case 'amount':$('editor').elements.amount.value=x;preview();break;
+    case 'amount':$('editor').elements.amount.value=x;$('editor').elements.amount.dispatchEvent(new Event('input',{bubbles:true}));preview();break;
     case 'cat':$('editor').elements.cat.value=$('cats').options[+x].value;$('editor').elements.cat.dispatchEvent(new Event('input'));break;
     case 'driverCharges':driverCharges(x,y);break;
     case 'detail':detail(x);break;
