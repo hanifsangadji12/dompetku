@@ -261,7 +261,7 @@ function partsForm(){
  openForm('Pengingat komponen',Object.entries(componentNames).map(([k,title],i)=>number(k,title+' terakhir (km)',v[k]?.km??data.s.vehicle.km??0)+number(k+'Int','Interval pilihan Anda (km)',v[k]?.interval??'',1)).join(''),submitter(plusRequest('equipment')))
 }
 function componentAlerts(){
- const km=data.s.vehicle.km;
+ const km=careKm(data.s.vehicle);
  return Object.entries(data.s.parts||{}).map(([k,x])=>{const n=km==null?null:x.km+x.interval-km;return {text:componentNames[k]+' · '+(n==null?'menunggu odometer':n<0?'lewat '+(-n)+' km':'sisa '+n+' km'),score:n==null?999:n/200}})
 }
 function fuelForm(service=false){
@@ -421,7 +421,7 @@ async function more43(k,x){
 
 function auth(p=''){
   closeModal();chosen=p;digits='';document.body.className='';
-  const title=!p?'DompetKu 5.6.0':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
+  const title=!p?'DompetKu 5.6.1':mode==='create'?(confirmPin?'Ulangi PIN':'Buat PIN pertama'):'Masukkan PIN';
   shell.innerHTML='<main class="auth"><div class="logo">'+icon('Dompet')+'</div><h1>'+title+'</h1><p>'+(!p?'Pilih nama untuk membuka buku Anda':p==='nurul'?'Hanif':'Dinda')+'</p>'+
     (!p?'<div class="two">'+['Hanif','Dinda'].map((name,i)=>btn('choose:'+profiles_[i],'<span class="avatar '+(i?'rose':'')+'">'+name[0]+'</span>'+name,'person')).join('')+'</div>':
     '<div class="dots" id="dots">○○○○</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'b'].map(k=>btn('digit:'+k,k==='x'?icon('close'):k==='b'?icon('back'):k,'',k==='x'?'Kembali':k==='b'?'Hapus digit':'')).join('')+'</div>')+'</main>'
@@ -723,7 +723,7 @@ document.addEventListener('touchend',e=>{
 const labels56={pos:'Pos keuangan',aset:'Aset & investasi',rutin:'Transaksi rutin',simulasi:'Kalkulator cicilan',barang:'Belanja keluarga',agenda:'Agenda bersama',tugas:'Tugas rumah',jurnal:'Jurnal keluarga',impian:'Impian keluarga',dokumen:'Dokumen penting',nota:'Riwayat belanja'};
 const shared56=k=>['barang','nota','agenda','tugas','jurnal','impian','dokumen'].includes(k);
 const store56=k=>data.studio56?.[shared56(k)?'club':'mine']||{v:0,items:[]};
-const list56=k=>store56(k).items.filter(i=>i.kind===k);
+const list56=k=>store56(k).items.filter(i=>i.kind===k&&!decodeFleet(i));
 const line56=(a,b)=>line43(a,typeof b==='number'?rp(b):b);
 const total56=items=>sum_(items.map(t=>t.amount));
 const nice56=m=>new Date(m+'-01T00:00:00Z').toLocaleDateString('id-ID',{month:'long',year:'numeric',timeZone:'UTC'});
@@ -937,6 +937,8 @@ async function action56(k,x,y){
  document.body.classList.remove('open');
  const t=list56(x).find(i=>i.id===y);
  switch(k){
+ case 'fleet56':return fleetForm(x);
+ case 'dropCar56':if(fleet().some(t=>t.id===x)&&confirm('Hapus kendaraan tambahan ini dari kedua profil? Riwayat transaksi tetap tersimpan.'))return write56('jurnal','delete',{id:x});return;
  case 'find56':return find56();
  case 'clear56':focus56=[];break;
  case 'pick56':focus56=[+x];break;
@@ -1010,7 +1012,7 @@ function render(){
   if(![...Object.keys(mapKinds56),"Keuangan","Lainnya",...tabs(),...features,...extraPages,'Pengaturan',...(N?['Backup','Rekonsiliasi']:[])].includes(page))page='Beranda';
   document.body.className='inside'+(dark?' dark':'');
   const priorScroll=document.querySelector('aside')?.scrollTop||0;
-  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 5.6.0</strong></div>'+
+  const side='<aside><div class="row"><span class="logo">'+icon('Dompet')+'</span><strong>DompetKu 5.6.1</strong></div>'+
     btn('find56','Cari fitur…','find56')+menu56()+btn('reload',icon('Riwayat')+'Muat ulang')+btn('logout',icon('out')+'Ganti nama / keluar','danger')+'</aside>';
   shell.innerHTML='<div id="shade" data-a="drawer"></div>'+side+'<div id="app"><header><div id="menu">'+btn('drawer',icon('menu'),'round','Menu')+'</div><div class="fill"><h1>'+E(pretty56(page))+'</h1>'+muted(dateText(today())+' · WIB'+(DEMO?' · Demo':''))+'</div>'+
     btn('find56','⌕','round','Cari fitur')+btn('mask',icon(mask?'hide':'eye'),'round','Samarkan saldo')+btn('theme',icon(dark?'sun':'moon'),'round','Ganti tema')+'</header><main id="content"></main></div>'+
@@ -1057,15 +1059,50 @@ function billList(){
   return data.s.bill.map(x=>({...x,sisa:billLeft(x),left:Math.min(last,x.day)-Number(today().slice(-2))})).sort((a,b)=>a.left-b.left)
 }
 const parts={oil:'Ganti oli',service:'Servis',tax:'Pajak',stnk:'STNK'};
-function reminders(){
-  const v=data.s.vehicle,r=[];
+function careKm(v){
+ const a=[v.km,...(v.ready?[v.oil,v.service]:[])].filter(Number.isSafeInteger);
+ return a.length?Math.max(...a):null
+}
+function decodeFleet(t){
+ if(t.kind!=='jurnal'||!t.note?.startsWith('DK-V1:'))return;
+ try{
+  const v=JSON.parse(t.note.slice(6));
+  if(['km','oil','service','oilInt','serviceInt'].every(k=>Number.isSafeInteger(v[k])&&v[k]>=0)&&v.oilInt&&v.serviceInt&&['tax','stnk'].every(k=>typeof v[k]==='string'&&(!v[k]||/^\d{4}-\d\d-\d\d$/.test(v[k])&&new Date(v[k]).toISOString().startsWith(v[k]))))
+   return {...v,name:t.name,id:t.id,ready:true}
+ }catch{}
+}
+function fleet(){return store56('jurnal').items.map(decodeFleet).filter(Boolean)}
+function fleetForm(id){
+ const t=id?fleet().find(x=>x.id===id):{km:0,oil:0,service:0,oilInt:2000,serviceInt:4000};
+ ok_(t&&data.studio56,'Muat ulang data kendaraan.');
+ const v=store56('jurnal').v,req=rand();
+ let h=muted('Bersama · kilometer kendaraan ini dicatat terpisah dari sesi Driver.')+
+ field('name','Nama kendaraan',t.name||'','text','required maxlength="64"')+number('km','Odometer sekarang (km)',t.km);
+ for(const k of ['oil','service'])h+='<div class="two">'+number(k,parts[k]+' terakhir (km)',t[k])+number(k+'Int','Interval (km)',t[k+'Int'],1)+'</div>';
+ for(const k of ['tax','stnk'])h+=field(k,'Jatuh tempo '+parts[k],t[k]||'','date','');
+ openForm(id?'Edit kendaraan':'Tambah kendaraan',h,async ({name,...q})=>{
+  name=name.trim();
+  ok_(name&&!fleet().some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase()),'Masukkan nama kendaraan yang berbeda.');
+  ok_(Math.max(q.oil,q.service)<=q.km,'Odometer sekarang harus mencakup kilometer perawatan terakhir.');
+  const note='DK-V1:'+JSON.stringify(q);
+  ok_(decodeFleet({kind:'jurnal',note}),'Periksa kilometer, interval dan tanggal.');
+  await write56('jurnal','put',{id:id||undefined,name,note,date:today(),v,req})
+ })
+}
+function fleetCards(){
+ return section('Kendaraan lain','fleet56','+ Tambah kendaraan')+fleet().map(t=>card('<div class="between"><b>'+E(t.name)+'</b>'+btn('fleet56:'+t.id,'Edit','soft')+'</div>'+muted(t.km+' km')+reminders(t).map(x=>'<div class="info">'+E(x.text)+'</div>').join('')+btn('dropCar56:'+t.id,'Hapus kendaraan','link'))).join('')+section('Kendaraan utama · Driver')
+}
+
+function reminders(car){
+  const v=car||data.s.vehicle,r=[],km=careKm(v);
   for(const k of Object.keys(parts)){
     const dist=k==='oil'||k==='service';
-    if(dist?(!v.ready||v.km==null):!v[k])continue;
-    const n=dist?v[k]+v[k+'Int']-v.km:days(v[k]);
+    if(dist?(!v.ready||km==null):!v[k])continue;
+    const n=dist?v[k]+v[k+'Int']-km:days(v[k]);
     r.push({text:parts[k]+' · '+(dist?(n<0?'lewat ':'sisa ')+Math.abs(n).toLocaleString('id-ID')+' km':due(n)),score:n/(dist?200:30)})
   }
-  return r.concat(componentAlerts()).sort((a,b)=>a.score-b.score)
+  if(!car)for(const t of fleet())for(const z of reminders(t))r.push({...z,text:t.name+' · '+z.text});
+  return r.concat(!car||car===data.s.vehicle?componentAlerts():[]).sort((a,b)=>a.score-b.score)
 }
 function featureCards(){
   const s=data.s,v=s.vehicle,next=billList().find(x=>!x.paid),r=reminders();
@@ -1074,7 +1111,7 @@ function featureCards(){
     return '<strong>'+rp(u)+'</strong>'+muted('dari '+rp(t)+' · '+percent(u,t)+'%')+bar(u,t,over?1:b?0:2)+(b?muted('Sisa '+rp(t-u)):'')+(over?'<span class="tag warn">Lewat batas</span>':'')
   }
   const items=[s.budget.length?summary(s.budget,'used'):muted('Atur anggaran'),
-    (v.ready?'<b>'+E(r[0]?.text||'Menunggu odometer')+'</b>':muted('Atur data kendaraan'))+muted('Odometer · '+(v.km??'—')+' km'),
+    (v.ready||r.length?'<b>'+E(r[0]?.text||'Menunggu odometer')+'</b>':muted('Atur data kendaraan'))+muted('Km acuan utama · '+(careKm(v)??'—')+' km'),
     s.saving.length?summary(s.saving,'parts'):muted('Buat target tabungan'),
     next?'<b>'+E(next.name)+'</b><strong>'+rp(next.sisa)+'</strong>'+muted(due(next.left)+(next.paidAmount?' · sudah dibayar '+rp(next.paidAmount):'')):muted(s.bill.length?'Semua lunas bulan ini':'Tambah tagihan')];
   return '<div class="four">'+features.map((k,i)=>btn('page:'+k,'<span class="between">'+badge(k,i)+icon('next')+'</span><b>'+k+'</b>'+items[i],'feature')).join('')+'</div>'
@@ -1105,7 +1142,7 @@ function budget(){return muted('Gabungan pengeluaran dua buku sesuai nama katego
 function savings(){return muted('Alokasi menandai bagian saldo yang disisihkan. Saldo dompet tetap.')+sharedList('saving')+alerts()}
 function vehicle(){
   const v=data.s.vehicle;
-  return card('<div class="between"><div>'+muted('Odometer terakhir Nurul')+'<strong>'+(v.km??'—')+' km</strong></div>'+btn('manage:vehicle','Atur kendaraan','soft')+'</div>'+reminders().map(x=>'<div class="info">'+E(x.text)+'</div>').join(''))+
+  return fleetCards()+card('<div class="between"><div>'+muted('Odometer sesi · '+data.names[0])+ (careKm(v)!==v.km?muted('Acuan perawatan '+careKm(v)+' km · berdasarkan catatan perawatan terbaru. Periksa odometer sesi berikutnya.'):'')+'<strong>'+(v.km??'—')+' km</strong></div>'+btn('manage:vehicle','Atur kendaraan','soft')+'</div>'+reminders(v).map(x=>'<div class="info">'+E(x.text)+'</div>').join(''))+
     section('Catat perawatan')+'<div class="stack">'+Object.keys(parts).map(k=>'<div class="line"><div><b>'+parts[k]+'</b>'+muted(v[k+'Int']?'Terakhir '+v[k]+' km · tiap '+v[k+'Int']+' km':v[k]?dateText(v[k]):'Belum diatur')+'</div>'+btn('care:'+k,'Catat biaya','soft')+'</div>').join('')+'</div>'
 }
 function bills(){
@@ -1119,7 +1156,7 @@ function metrics(list){return '<div class="two">'+list.map(([k,v,action])=>{
   const content=muted(k)+'<strong>'+E(v)+'</strong>';
   return action?btn(action,content+'<small class="link">Lihat rincian ›</small>','card costLink'):card(content)
 }).join('')+'</div>'}
-document.title='DompetKu 5.6.0';
+document.title='DompetKu 5.6.1';
 const driverKey='nurul.driver.v4';
 function driverConfig(){
   let q={};try{q=JSON.parse(pref(driverKey))||{}}catch{}
@@ -1368,7 +1405,7 @@ function transaction(type,t={},special={}){
   }
   if(base.action==='care'){
     const part=base.part;
-    html+=['oil','service'].includes(part)?number('mark','Odometer saat perawatan',data.s.vehicle.km??''):field('mark','Jatuh tempo berikutnya','','date')
+    html+=['oil','service'].includes(part)?number('mark','Odometer saat perawatan',careKm(data.s.vehicle)??''):field('mark','Jatuh tempo berikutnya','','date')
   }
   html+=field('at','Tanggal dan waktu WIB',at,'datetime-local','required step="60"')+
     '<label>'+(type==='Koreksi'?'Alasan wajib':'Catatan')+'<textarea name="note" rows="2" maxlength="440" '+(type==='Koreksi'?'required':'')+'>'+E(t.note)+'</textarea></label>';
