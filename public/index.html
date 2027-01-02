@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DompetKu 4.9.1</title>
+<title>DompetKu 5.6.0</title>
 <style>
 :root{--bg:#f2f4f8;--paper:#fff;--ink:#101b31;--mut:#627187;--blue:#0961ce;--pale:#e7f1ff;--green:#087e5f;--red:#bb394e;--line:#e6eaf1;--warn:#fff3db;--brown:#925112;color-scheme:light}
 body.dark{--bg:#0c1424;--paper:#172338;--ink:#f2f6ff;--mut:#a9b9d3;--blue:#82bbff;--pale:#213e65;--green:#54dbad;--red:#ff8fa0;--line:#2a3c56;--warn:#402f20;--brown:#ffd58b;color-scheme:dark}
@@ -101,7 +101,79 @@ body:is([data-large=Besar],[data-large="Ekstra besar"]) :is(main,dialog) :is(but
 @media screen and (max-width:899px){dialog[open]{margin:auto auto 0;width:100%;max-width:600px;border-radius:24px 24px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom))}nav{border-radius:18px 18px 0 0;box-shadow:0 -6px 25px #1234660b}.fab{left:50%;transform:translateX(-50%);bottom:calc(73px + env(safe-area-inset-bottom))}#app{padding-bottom:148px}main{overflow-wrap:anywhere}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:up49 .16s ease-out}@keyframes up49{from{opacity:.5;transform:translateY(12px)}}}
 @media print{#status49,.pad49{display:none!important}}
-.hero .flowBtn49{background:transparent;color:inherit;text-align:left;padding:0}.flowBtn49:focus-visible{outline:2px solid white}</style>
+.hero .flowBtn49{background:transparent;color:inherit;text-align:left;padding:0}.flowBtn49:focus-visible{outline:2px solid white}/* DompetKu · ruang keluarga */
+@media screen{
+:root{--bg:#f6f4eb;--paper:#fff;--ink:#19322c;--mut:#61706a;--blue:#11614e;--pale:#e4f1e8;--line:#dfdfd5;--green:#12664f;--warn:#fff0c9;--gold:#ebc369}
+body.dark{--bg:#101f1a;--paper:#1a3028;--pale:#28463b;--ink:#f7f4e5;--mut:#b3c6bc;--blue:#a9e5c5;--line:#3c5149}
+body{font-family:"Segoe UI",system-ui,sans-serif}
+header{border-bottom:1px solid var(--line);margin-bottom:17px}
+header h1{font-size:clamp(16px,2vw,25px);line-height:1.2}
+header .round{flex-shrink:0;border:1px solid var(--line)}
+aside{background:#103c30;color:#faf8ee;padding:23px 16px;border:0}
+aside .row:first-child{font-size:17px;letter-spacing:-.5px;margin-bottom:18px}
+aside button{border-radius:11px;color:#edf7ef;background:none;box-shadow:none}
+aside button:hover,aside button.soft{color:#153c30;background:#fffdf5}
+aside button.danger{color:#ffd4b9}
+aside button.danger:hover{color:#9b3030}
+aside .find56{background:#ffffff13;border:1px solid #ffffff26;color:white;margin-bottom:9px}
+.section56{border-bottom:1px solid #ffffff1c;padding-bottom:7px}
+.section56 summary{list-style:none;font-size:12px;font-weight:650;letter-spacing:.6px;color:#c2d9ca;padding:13px 8px 8px;cursor:pointer}
+.section56 summary:after{content:'＋';float:right;color:#dfc585}
+.section56[open] summary:after{content:'−'}
+.logo,.primary,.active{background:#14624d;color:white}
+.logo,aside .logo,.fab{color:#173c30;background:var(--gold)}
+body.inside .fab{background:#ebbf5b;color:#213f30;box-shadow:0 6px 15px #14392925}
+.hero{background:radial-gradient(ellipse at top right,#32785f,#16503e 65%,#0d392f);border-radius:23px;box-shadow:0 10px 22px #264d3d12}
+.hero small,.hero .flowBtn49 small{color:#d9e9e0}
+.hero h1{letter-spacing:-1.3px}
+.card,.tile,.feature,.round,.wallets .tile,.line{box-shadow:0 2px 5px #263d2905;border:1px solid var(--line)}
+.card,.tile,.feature{border-radius:18px}
+#status49{font-size:10px}main button:not(.primary,.danger,.soft,.link,.flowBtn49,.active,.shade56,.round,.sel){color:var(--ink)}
+nav button.sel{color:var(--blue);background:var(--pale);border-radius:14px}
+#matches56 button,main .four>button{justify-content:flex-start;text-align:left}
+main a{color:var(--blue)}
+main .four>button:not(.feature){padding:15px;border:1px solid var(--line)}
+main .group{flex-wrap:wrap}
+.wallet56{width:100%;justify-content:space-between;gap:6px;border-radius:12px;border:1px solid var(--line);margin:6px 0;padding:12px 10px;text-align:left;flex-wrap:wrap}
+.marked56{background:var(--pale);border-color:#65a58c}
+.free56{border-top:1px dashed var(--line);padding:12px 0;margin-top:10px;color:var(--blue)}
+.grid56{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;margin:18px 0;text-align:center}
+.grid56 button{display:flex;align-items:center;justify-content:center;flex-direction:column;min-height:58px;border-radius:10px;padding:4px 0;font-size:13px;background:var(--bg);gap:4px}
+.grid56 button small{color:inherit;font-size:clamp(9px,2vw,12px);white-space:nowrap}
+.grid56 .l1{background:#dbf0df;color:#1b4436}.grid56 .l2{background:#a1d7bc;color:#123a2a}.grid56 .l3{background:#337c5f;color:white}.grid56 .l4{background:#104e3c;color:white}
+.expense56 .l1{background:#ffe9d7;color:#69331f}.expense56 .l2{background:#ffc39d;color:#59210c}.expense56 .l3{background:#b55032;color:white}.expense56 .l4{background:#8c3327;color:white}
+.grid56 .now56{outline:2px solid #bf8f22;outline-offset:1px}
+.cards56{align-items:start}
+.workspace56>div{min-width:0}
+@media(min-width:1100px){.workspace56{display:grid;grid-template-columns:minmax(265px,36%) minmax(0,1fr);gap:20px}.grid56 button{min-height:70px}}
+@media(max-width:600px){.cards56{grid-template-columns:1fr}header{gap:5px}header .round{width:36px;height:36px;min-width:36px}header .fill small{font-size:10px}#app{padding-inline:13px}.grid56{gap:3px}.grid56 button{min-height:48px}.grid56 small{font-size:10px}main .four>button{font-size:13px}nav button{padding:5px 0;font-size:11px}}
+}
+@media screen{
+button.costLink,.hero .flowBtn49{display:flex;flex-direction:column;text-align:left;align-items:flex-start;justify-content:flex-start;gap:4px}
+button.costLink{padding:15px;min-width:0}button.costLink strong{line-height:1.25;margin:0;font-size:clamp(15px,3.8vw,19px)}button.costLink small:last-child{color:var(--blue);margin-top:auto;padding-top:4px}button.costLink .link{min-height:0;padding:0}
+.hero .flowBtn49{background:transparent;padding:0;text-align:left;color:#fff}
+.grid56+.group{margin:12px 0}
+.workspace56 .card+.card,.workspace56 .between+.group,.workspace56 .group+.two{margin-top:12px}
+.workspace56 .two .info,.gridSummary56 .info{flex-direction:column;align-items:flex-start;gap:2px;margin:6px 0}
+.grid56 small{padding:0;line-height:1.18}
+.annual56{margin:20px auto}
+aside .section56 button{padding-left:12px;gap:11px}
+nav button{gap:3px}
+header button[aria-label="Cari fitur"]{font-size:24px}
+@media(max-width:400px){.card{padding:13px}.grid56 button small{font-size:9px}button.costLink{padding:12px}.summary56{padding-inline:6px}.hero{padding:18px}.hero h1{font-size:30px}.hero .flowBtn49 b{font-size:13px}}
+}
+@media screen and (max-width:899px){
+nav{display:grid;grid-template-columns:1.08fr 1.2fr .94fr .96fr 1.1fr 1fr;align-items:center;min-height:calc(66px + env(safe-area-inset-bottom))}
+nav button:nth-child(3){grid-column:4}
+nav:has(button:nth-child(3):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+body.inside .fab{z-index:6;left:45.1%;width:45px;height:45px;min-height:45px;bottom:calc(11px + env(safe-area-inset-bottom));padding:0;box-shadow:0 3px 8px #5f451c21}
+body.inside nav:has(button:nth-child(3):last-child)+.fab{left:62.5%}
+nav button{min-width:0;padding:6px 0;font-size:clamp(9px,2.7vw,12px)}
+nav button svg{width:19px;height:19px}
+}
+@media print{button.card.costLink,button.wallet56{display:flex!important;background:white;color:#182922;text-align:left;justify-content:space-between;flex-wrap:wrap;break-inside:avoid}button.card.costLink small:last-child{display:none}.wallet56{width:100%;border-bottom:1px solid #ddd}}
+
+</style>
 <link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icon192.png"><meta name="theme-color" content="#145ec3"></head>
 <body>
 <div id="shell"></div>
